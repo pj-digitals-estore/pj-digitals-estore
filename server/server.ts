@@ -31,6 +31,7 @@ import { ensureLocations } from "./utils/locations.js";
 import { MEDIA_DIR } from "./utils/imageStore.js";
 import { apiLimiter, brandLimiter, orderLimiter, reviewLimiter, securityHeaders, shareLimiter, supportLimiter, trackingLimiter, writeLimiter } from "./middleware/security.js";
 import { shareImage, shareProduct, shareSite } from "./controllers/shareController.js";
+import { robots, seoListing, seoProduct, seoShops, seoSite, sitemap } from "./controllers/seoController.js";
 import { brandFile, brandIcon, brandManifest } from "./controllers/brandController.js";
 import { alertOps, errorText, escapeHtml, sendTelegram } from "./utils/telegram.js";
 import { startJobs } from "./utils/jobs.js";
@@ -105,6 +106,12 @@ app.use(
 // Link previews for WhatsApp/Telegram/etc. (the website's nginx sends crawlers here). No auth needed.
 app.get("/share/product/:id", shareLimiter, shareProduct);
 app.get("/share/site", shareLimiter, shareSite);
+app.get("/seo/site", shareLimiter, seoSite);
+app.get("/seo/product/:param", shareLimiter, seoProduct);
+app.get("/seo/shop", shareLimiter, seoListing);
+app.get("/seo/shops", shareLimiter, seoShops);
+app.get("/seo/sitemap.xml", shareLimiter, sitemap);
+app.get("/seo/robots.txt", shareLimiter, robots);
 app.get("/brand/manifest.webmanifest", brandLimiter, brandManifest);
 app.get("/brand/icon/:file", brandLimiter, brandIcon);
 app.get("/brand/file/:name", brandLimiter, brandFile);
