@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { closedMessage, hoursStatus } from "../utils/hours.js";
 import Order from "../models/Order.js";
 import Cart from "../models/Cart.js";
 import Address from "../models/Address.js";
@@ -276,10 +277,13 @@ export const createOrder = async (req: Request, res: Response) => {
             message: `${product.name} is not available right now`,
           });
         }
-        if (!shop.isOpen) {
+        const hrs = hoursStatus(shop);
+        if (!hrs.open) {
           return res.status(400).json({
             success: false,
-            message: `${shop.name} is currently closed`,
+            message: closedMessage(shop.name, hrs),
+            code: "SHOP_CLOSED",
+            nextOpen: hrs.nextOpen,
           });
         }
       }
@@ -480,7 +484,7 @@ export const getQuote = async (req: Request, res: Response) => {
     }
 
     const shopIds = [...new Set(cart.items.map((i: any) => i.product?.shop?.toString()).filter(Boolean) as string[])];
-    const shops: any[] = await Shop.find({ _id: { $in: shopIds } }).select("name logo location isOpen status");
+    const shops: any[] = await Shop.find({ _id: { $in: shopIds } }).select("name logo location isOpen closedReason schedule status");
     const shopById = new Map(shops.map((s) => [s._id.toString(), s]));
 
     const issues: { productId: any; name: string; message: string }[] = [];
@@ -496,7 +500,7 @@ export const getQuote = async (req: Request, res: Response) => {
         issues.push({ productId: product._id, name: product.name, message: "is not available right now" });
         continue;
       }
-      if (shop && !shop.isOpen) issues.push({ productId: product._id, name: product.name, message: `can't be ordered: ${shop.name} is closed right now` });
+      if (shop) { const hrs = hoursStatus(shop); if (!hrs.open) issues.push({ productId: product._id, name: product.name, message: `can't be ordered: ${closedMessage(shop.name, hrs)}` }); }
       if (product.sizes?.length > 0 && !product.sizes.includes(item.size)) issues.push({ productId: product._id, name: product.name, message: "needs a size selected" });
       if (product.stock < item.quantity) {
         issues.push({ productId: product._id, name: product.name, message: product.stock === 0 ? "is out of stock" : `only has ${product.stock} left` });
@@ -532,7 +536,7 @@ export const getQuote = async (req: Request, res: Response) => {
     }
     const totals = checkoutTotals(subtotals, delivery.fee, settings, (couponInfo?.discount ?? 0) + pointsApplied);
     const groups = sorted.map((g, i) => ({
-      shop: g.shop && { _id: g.shop._id, name: g.shop.name, logo: g.shop.logo, location: g.shop.location, isOpen: g.shop.isOpen },
+      shop: g.shop && { _id: g.shop._id, name: g.shop.name, logo: g.shop.logo, location: g.shop.location, isOpen: hoursStatus(g.shop).open, hours: hoursStatus(g.shop) },
       items: g.items,
       ...totals[i],
     }));

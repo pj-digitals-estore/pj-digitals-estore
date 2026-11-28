@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { parseScheduleInput } from "../utils/hours.js";
 import User from "../models/User.js";
 import Shop from "../models/Shop.js";
 import Product from "../models/Products.js";
@@ -60,7 +61,7 @@ const parseRate = (v: any) => {
 
 // ===================== SHOPS =====================
 
-const SHOP_FIELDS = ["name", "description", "phone", "email", "addressLine", "landmark", "location", "openingHours", "isOpen", "adminNotes"] as const;
+const SHOP_FIELDS = ["name", "description", "phone", "email", "addressLine", "landmark", "location", "openingHours", "isOpen", "closedReason", "adminNotes"] as const;
 
 // POST /api/admin/shops   (multipart; optional `logo`)
 // body: owner email|userId, name, phone, location, ... ; created already APPROVED and the owner becomes shop_owner.
@@ -121,6 +122,11 @@ export const adminUpdateShop = async (req: Request, res: Response) => {
       const loc = await resolveLocation(b.location, shop.location);
       if (!loc) throw new HttpError(400, `location must be one of: ${await locationListText()}`);
       shop.location = loc;
+    }
+    if (b.schedule !== undefined) {
+      const r = parseScheduleInput(b.schedule);
+      if (r.error) throw new HttpError(400, r.error);
+      shop.schedule = r.schedule ?? undefined;
     }
     if (b.categories !== undefined) shop.categories = parseList(b.categories);
     if (b.coordinates !== undefined) shop.coordinates = parseCoordinates(b.coordinates);

@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { parseScheduleInput } from "../utils/hours.js";
 import Shop from "../models/Shop.js";
 import Product from "../models/Products.js";
 import Order from "../models/Order.js";
@@ -49,6 +50,7 @@ const PROFILE_FIELDS = [
   "location",
   "openingHours",
   "isOpen",
+  "closedReason",
 ] as const;
 
 const pickProfile = (body: any) => {
@@ -192,6 +194,12 @@ export const updateMyShop = async (req: Request, res: Response) => {
   try {
     const shop = req.shop;
     const updates = pickProfile(req.body);
+    if (req.body.schedule !== undefined) {
+      const r = parseScheduleInput(req.body.schedule);
+      if (r.error) return res.status(400).json({ success: false, message: r.error });
+      updates.schedule = r.schedule ?? undefined;
+    }
+    if (updates.isOpen === true || updates.isOpen === "true") updates.closedReason = ""; // reopening clears the note
 
     if (updates.location) {
       const loc = await resolveLocation(updates.location, shop.location); // keeping the current one is always allowed

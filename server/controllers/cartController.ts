@@ -16,7 +16,7 @@ const sameLine = (item: any, productId: string, size?: string) =>
 
 const respond = async (res: Response, cart: any) => {
   // the shop comes along so the cart can be shown grouped by shop
-  await cart.populate({ path: "items.product", select: POPULATE, populate: { path: "shop", select: "name logo location isOpen" } });
+  await cart.populate({ path: "items.product", select: POPULATE, populate: { path: "shop", select: "name logo location isOpen closedReason schedule" } });
   // `cart` kept for backwards compatibility, `data` matches the other endpoints
   res.json({ success: true, cart, data: cart });
 };

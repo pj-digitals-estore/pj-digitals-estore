@@ -1,5 +1,11 @@
 import mongoose, { Schema } from "mongoose";
 import { SHOP_STATUSES, PAYOUT_METHODS } from "../types/index.js";
+import { applyHours } from "../utils/hours.js";
+
+const withLive = (ret: any) => {
+  if (ret && "isOpen" in ret) { const a = applyHours(ret); ret.manualOpen = a.manualOpen; ret.isOpen = a.isOpen; ret.hours = a.hours; }
+  return ret;
+};
 
 const shopSchema = new Schema(
   {
@@ -18,7 +24,10 @@ const shopSchema = new Schema(
     banner: String,
     categories: [{ type: String }],
     openingHours: String,
-    isOpen: { type: Boolean, default: true },
+    isOpen: { type: Boolean, default: true }, // the owner's manual switch (closed now / emergency)
+    closedReason: { type: String, trim: true, maxlength: 80 },
+    // weekly hours, holidays, temporary closures, timezone. Checked by utils/hours.ts. Empty = only the manual switch counts.
+    schedule: { type: Schema.Types.Mixed },
     // per-shop commission override (0.05 = 5%). Empty = platform default from settings.
     commissionRate: { type: Number, min: 0, max: 1 },
     // admin override: may this shop assign delivery partners itself? undefined = follow the platform setting
@@ -38,7 +47,12 @@ const shopSchema = new Schema(
     approvedAt: Date,
     approvedBy: { type: Schema.Types.ObjectId, ref: "User" },
   },
-  { timestamps: true },
+  {
+    timestamps: true,
+    // customers always see the live answer: isOpen = open right now (manual switch AND schedule); manualOpen = the switch itself
+    toJSON: { transform: (_d: any, ret: any) => withLive(ret) },
+    toObject: { transform: (_d: any, ret: any) => withLive(ret) },
+  },
 );
 
 shopSchema.index({ name: "text", description: "text" });
