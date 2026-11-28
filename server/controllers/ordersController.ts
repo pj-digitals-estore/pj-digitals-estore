@@ -42,7 +42,9 @@ import { splitFee } from "../utils/deliveryPricing.js";
 import { refundView } from "../utils/refundView.js";
 import { codeForCustomer } from "../utils/deliveryOtp.js";
 import { ensureInvoice } from "../utils/invoices.js";
-import { claimCoupon, evaluateForUser, releaseCoupon } from "../utils/couponService.js";
+import { claimCoupon, evaluateCheckoutCoupon, releaseCoupon } from "../utils/couponService.js";
+import { isRestricted } from "../utils/coupons.js";
+import { priceCheckout } from "../utils/checkoutPricing.js";
 import { razorpayConfigured } from "../utils/razorpay.js";
 import { createCheckoutPayment } from "./paymentController.js";
 
@@ -103,7 +105,7 @@ export const getOrders = async (req: Request, res: Response) => {
   try {
     const orders = await Order.find({ user: req.user._id })
       .populate("items.product", "name images")
-      .populate("shop", "name phone location")
+      .populate("shop", "name phone location addressLine")
       .sort("-createdAt");
 
     const mode = (await getSettings()).deliveryOtp;
@@ -304,6 +306,7 @@ export const createOrder = async (req: Request, res: Response) => {
         quantity: item.quantity,
         price: product.price,
         size: item.size,
+        category: product.category, // only used to price category coupons; not stored on the order
       });
     }
 
@@ -326,12 +329,17 @@ export const createOrder = async (req: Request, res: Response) => {
     // order (the customer must not be charged full price after seeing a discount).
     let coupon: any = null;
     let couponDiscount = 0;
+    let shippingWaived = false;
+    let eligible: number[] = subtotals;
     const typedCode = typeof req.body.couponCode === "string" ? req.body.couponCode.trim() : "";
+    const lineGroups = shopKeys.map((k) => ({ lines: groups.get(k)!.map((i: any) => ({ productId: i.product, category: i.category, amount: i.price * i.quantity })) }));
     if (typedCode) {
-      const result = await evaluateForUser(typedCode, req.user._id, subtotals.reduce((a, b) => a + b, 0));
+      const result = await evaluateCheckoutCoupon(typedCode, req.user._id, lineGroups, delivery.fee);
       if (!result.ok) return res.status(400).json({ success: false, message: result.reason });
       coupon = result.coupon;
-      couponDiscount = result.discount;
+      couponDiscount = result.couponDiscount;
+      shippingWaived = result.shippingDiscount > 0;
+      eligible = result.eligible;
     }
     // Loyalty points (only when the customer asked to use them): taken off the goods after any coupon
     let pointsUsed = 0;
@@ -343,8 +351,10 @@ export const createOrder = async (req: Request, res: Response) => {
         minPoints: settings.loyaltyMinRedeem,
       });
     }
-    const pointsShare = splitFee(pointsUsed, subtotals);
-    const allTotals = checkoutTotals(subtotals, delivery.fee, settings, couponDiscount + pointsUsed);
+    // the same pricing function the cart quote uses
+    const priced = priceCheckout({ groups: subtotals.map((s, i) => ({ subtotal: s, eligible: eligible[i] })), fee: delivery.fee, settings, couponDiscount, freeShipping: shippingWaived, pointsUsed });
+    pointsUsed = priced.pointsApplied;
+    const allTotals = priced.orders;
 
     // COD limit: checked on the whole checkout BEFORE any stock is reserved
     if (paymentMethod === "cod" && Number(settings.codMaxAmount) > 0) {
@@ -367,7 +377,7 @@ export const createOrder = async (req: Request, res: Response) => {
 
     checkoutId = generateCheckoutId();
     if (coupon) {
-      await claimCoupon(coupon, req.user._id, checkoutId, couponDiscount);
+      await claimCoupon(coupon, req.user._id, checkoutId, couponDiscount, allTotals.reduce((s, t) => s + t.shippingDiscount, 0));
       couponClaimed = true;
     }
     if (pointsUsed > 0) {
@@ -389,14 +399,19 @@ export const createOrder = async (req: Request, res: Response) => {
         user: req.user._id,
         shop: shopKey === "platform" ? undefined : shopKey,
         checkoutId,
-        items: items.map(({ shop: _s, ...rest }) => rest),
+        items: items.map(({ shop: _s, category: _c, ...rest }) => rest),
         shippingAddress,
         paymentMethod,
         paymentOption: String(req.body.paymentMethod || "cod").toLowerCase(),
         paymentStatus: "pending",
-        ...totals,
-        ...(coupon && totals.discount > 0 ? { couponCode: coupon.code } : {}),
-        pointsDiscount: Math.min(pointsShare[index] ?? 0, totals.discount),
+        subtotal: totals.subtotal,
+        discount: totals.discount,
+        shippingCost: totals.shippingCost,
+        shippingDiscount: totals.shippingDiscount,
+        tax: totals.tax,
+        totalAmount: totals.totalAmount,
+        ...(coupon && (totals.couponDiscount > 0 || totals.shippingDiscount > 0) ? { couponCode: coupon.code } : {}),
+        pointsDiscount: totals.pointsDiscount,
         money: buildMoney(totals, who),
         notes: req.body.notes,
         orderNumber: generateOrderNumber(),
@@ -516,7 +531,7 @@ export const getQuote = async (req: Request, res: Response) => {
       }
       const key = shop ? shop._id.toString() : "platform";
       const g = byShop.get(key) ?? { shop: shop ?? null, items: [] };
-      g.items.push({ productId: product._id, name: product.name, image: product.images?.[0], quantity: item.quantity, price: product.price, size: item.size, stock: product.stock });
+      g.items.push({ productId: product._id, name: product.name, image: product.images?.[0], quantity: item.quantity, price: product.price, size: item.size, stock: product.stock, category: product.category });
       byShop.set(key, g);
     }
 
@@ -527,11 +542,15 @@ export const getQuote = async (req: Request, res: Response) => {
     // a typed coupon is priced here too; a bad one is reported (couponError) but doesn't block the cart
     let couponInfo: any = null;
     let couponError: string | null = null;
+    let eligible: number[] = subtotals;
     const typed = typeof req.query.coupon === "string" ? req.query.coupon.trim() : "";
     if (typed) {
-      const result = await evaluateForUser(typed, req.user._id, subtotals.reduce((a, b) => a + b, 0));
-      if (result.ok) couponInfo = { code: result.coupon.code, description: result.coupon.description, discount: result.discount };
-      else couponError = result.reason;
+      const lineGroups = sorted.map((g) => ({ lines: g.items.map((i: any) => ({ productId: i.productId, category: i.category, amount: i.price * i.quantity })) }));
+      const result = await evaluateCheckoutCoupon(typed, req.user._id, lineGroups, delivery.fee);
+      if (result.ok) {
+        couponInfo = { code: result.coupon.code, description: result.coupon.description, discount: result.couponDiscount, shippingDiscount: result.shippingDiscount, limited: isRestricted(result.coupon) };
+        eligible = result.eligible;
+      } else couponError = result.reason;
     }
     // loyalty: what the customer could spend, and (when they ticked "use points") applied to the price
     const goodsTotal = subtotals.reduce((a, b) => a + b, 0);
@@ -543,7 +562,8 @@ export const getQuote = async (req: Request, res: Response) => {
       pointsApplied = req.query.points === "1" ? usable : 0;
       loyalty = { enabled: true, balance, usable, applied: pointsApplied, minRedeem: settings.loyaltyMinRedeem, willEarn: earnPoints(goodsTotal - (couponInfo?.discount ?? 0) - pointsApplied, settings.loyaltyEarnPercent) };
     }
-    const totals = checkoutTotals(subtotals, delivery.fee, settings, (couponInfo?.discount ?? 0) + pointsApplied);
+    const priced = priceCheckout({ groups: subtotals.map((s, i) => ({ subtotal: s, eligible: eligible[i] })), fee: delivery.fee, settings, couponDiscount: couponInfo?.discount ?? 0, freeShipping: (couponInfo?.shippingDiscount ?? 0) > 0, pointsUsed: pointsApplied });
+    const totals = priced.orders; // the same function placing the order uses
     const groups = sorted.map((g, i) => ({
       shop: g.shop && { _id: g.shop._id, name: g.shop.name, logo: g.shop.logo, location: g.shop.location, isOpen: hoursStatus(g.shop).open, hours: hoursStatus(g.shop) },
       items: g.items,
@@ -551,8 +571,8 @@ export const getQuote = async (req: Request, res: Response) => {
     }));
     if (!delivery.ok && delivery.reason) issues.push({ productId: null, name: "", message: delivery.reason.replace(/\.$/, "") });
 
-    const sum = (k: "subtotal" | "discount" | "shippingCost" | "tax" | "totalAmount") => round2(groups.reduce((s, g) => s + g[k], 0));
-    const summary = { subtotal: sum("subtotal"), discount: sum("discount"), shippingCost: sum("shippingCost"), tax: sum("tax"), totalAmount: sum("totalAmount"), orders: groups.length };
+    const sum = (k: "subtotal" | "discount" | "shippingCost" | "shippingDiscount" | "tax" | "totalAmount") => round2(groups.reduce((s, g) => s + g[k], 0));
+    const summary = { subtotal: sum("subtotal"), discount: sum("discount"), shippingCost: sum("shippingCost"), shippingDiscount: sum("shippingDiscount"), tax: sum("tax"), totalAmount: sum("totalAmount"), orders: groups.length };
     const deliveryInfo = { location: rule.location, fee: delivery.fee, ok: delivery.ok, reason: delivery.reason, freeAbove: delivery.freeAbove, addForFree: delivery.addForFree, minOrder: delivery.minOrder };
     const codWhy = codBlockReason(settings, summary.totalAmount);
 

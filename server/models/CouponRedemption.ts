@@ -7,7 +7,9 @@ const redemptionSchema = new Schema(
     user: { type: Schema.Types.ObjectId, ref: "User", required: true },
     checkoutId: { type: String, required: true },
     code: String,
-    discountPaise: { type: Number, default: 0 },
+    discountPaise: { type: Number, default: 0 }, // goods discount + delivery waived
+    goodsDiscountPaise: { type: Number, default: 0 },
+    shippingDiscountPaise: { type: Number, default: 0 },
   },
   { timestamps: { createdAt: true, updatedAt: false } },
 );

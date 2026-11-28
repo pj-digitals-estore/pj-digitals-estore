@@ -78,7 +78,7 @@ import {
   adminUpdateLocation,
 } from "../controllers/locationController.js";
 import { insightsReport } from "../controllers/insightsController.js";
-import { adminCreateCoupon, adminDeleteCoupon, adminListCoupons, adminUpdateCoupon } from "../controllers/couponController.js";
+import { adminCreateCoupon, adminDeleteCoupon, adminCouponRedemptions, adminListCoupons, adminUpdateCoupon } from "../controllers/couponController.js";
 import {
   adminCancelRefund,
   adminCompleteRefund,
@@ -167,6 +167,7 @@ AdminRouter.get("/payments", listPayments);
 AdminRouter.get("/coupons", adminListCoupons);
 AdminRouter.post("/coupons", adminCreateCoupon);
 AdminRouter.put("/coupons/:id", validateObjectId("id"), adminUpdateCoupon);
+AdminRouter.get("/coupons/:id/redemptions", validateObjectId("id"), adminCouponRedemptions);
 AdminRouter.delete("/coupons/:id", validateObjectId("id"), adminDeleteCoupon);
 AdminRouter.get("/refunds", adminListRefunds);
 AdminRouter.post("/refunds", adminCreateRefund);

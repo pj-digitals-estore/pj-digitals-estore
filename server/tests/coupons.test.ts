@@ -48,3 +48,23 @@ test("with GST on, tax is on what the customer pays for the goods", () => {
   assert.equal(t.tax, 162); // 18% of 900
   assert.equal(t.totalAmount, 1062);
 });
+
+import { eligibleAmount, isRestricted } from "../utils/coupons.js";
+test("customer-specific, product-limited and free-delivery coupons", () => {
+  const base2 = { type: "percent" as const, value: 10 };
+  const ctx = { subtotal: 1000, userUses: 0, userOrders: 0 };
+  assert.equal(checkCoupon({ ...base2, allowedUsers: ["u1"] }, { ...ctx, userId: "u2" }).ok, false);
+  assert.equal(checkCoupon({ ...base2, allowedUsers: ["u1"] }, { ...ctx, userId: "u1" }).ok, true);
+  assert.equal(checkCoupon({ ...base2, allowedUsers: [] }, { ...ctx, userId: "anyone" }).ok, true);
+  const lim = { ...base2, productIds: ["p1"] };
+  assert.equal(isRestricted(lim), true); assert.equal(isRestricted(base2), false);
+  const none: any = checkCoupon(lim, { ...ctx, eligibleSubtotal: 0 });
+  assert.match(none.reason, /selected products/);
+  const minRule: any = checkCoupon({ ...lim, minOrder: 500 }, { ...ctx, eligibleSubtotal: 300 });
+  assert.match(minRule.reason, /₹200 more of the eligible items/);
+  assert.equal((checkCoupon(lim, { ...ctx, eligibleSubtotal: 300 }) as any).discount, 30);
+  assert.equal(eligibleAmount({ productIds: ["p1"], categories: [] }, [{ productId: "p1", amount: 70 }, { productId: "p2", amount: 30 }]), 70);
+  const ship: any = checkCoupon({ type: "freeship", value: 0 }, { ...ctx, fee: 40 });
+  assert.deepEqual([ship.ok, ship.discount, ship.shippingDiscount], [true, 0, 40]);
+  assert.match((checkCoupon({ type: "freeship", value: 0 }, { ...ctx, fee: 0 }) as any).reason, /already free/);
+});

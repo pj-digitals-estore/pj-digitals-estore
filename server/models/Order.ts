@@ -61,6 +61,7 @@ const orderSchema = new mongoose.Schema<IOrder>(
     },
     currency: { type: String, default: "INR" },
     discount: { type: Number, default: 0, min: 0 }, // coupon discount on the goods (platform-paid)
+    shippingDiscount: { type: Number, default: 0, min: 0 }, // delivery fee waived by a free-delivery coupon (shippingCost is what was charged)
     couponCode: String,
     pointsDiscount: { type: Number, default: 0, min: 0 }, // part of `discount` paid with loyalty points (the rest is the coupon)
     refundedPaise: { type: Number, default: 0, min: 0 }, // total paid back to the customer so far (see Refund / LedgerEntry)
@@ -89,6 +90,7 @@ const orderSchema = new mongoose.Schema<IOrder>(
           taxPaise: Number,
           totalPaise: Number,
           discountPaise: Number,
+          shippingDiscountPaise: Number,
           commissionPaise: Number,
           sellerPaise: Number,
         },
