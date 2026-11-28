@@ -15,6 +15,8 @@ const productSchema = new Schema<IProduct>(
     barcode: { type: String, trim: true },
     sku: { type: String, trim: true },
     brand: { type: String, trim: true },
+    mpn: { type: String, trim: true }, // manufacturer part number (Google Shopping)
+    condition: { type: String, enum: ["new", "refurbished", "used"] }, // unset = new
     unit: { type: String, trim: true }, // e.g. "pcs", "kg", "500 ml"
     images: [{ type: String }],
     sizes: [{ type: String }],

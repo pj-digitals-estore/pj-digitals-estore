@@ -184,6 +184,8 @@ export interface IProduct extends Document {
   barcode?: string;
   sku?: string;
   brand?: string;
+  mpn?: string;
+  condition?: "new" | "refurbished" | "used";
   unit?: string;
   images: string[];
   sizes: string[];

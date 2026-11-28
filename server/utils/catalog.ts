@@ -19,7 +19,7 @@ export const cleanExtras = (body: any) => {
   const unset: Record<string, 1> = {};
   let error: string | undefined;
 
-  for (const f of ["barcode", "sku", "brand", "unit"] as const) {
+  for (const f of ["barcode", "sku", "brand", "unit", "mpn", "condition"] as const) {
     if (body[f] === undefined) continue;
     const v = String(body[f]).trim();
     if (!v) { unset[f] = 1; continue; }
@@ -27,6 +27,9 @@ export const cleanExtras = (body: any) => {
       const b = normalizeBarcode(v);
       if (!b) { error = "Barcode must be 3-32 letters, numbers, dots, dashes or underscores."; continue; }
       set.barcode = b;
+    } else if (f === "condition") {
+      if (!["new", "refurbished", "used"].includes(v)) { error = "Condition must be new, refurbished or used."; continue; }
+      set.condition = v;
     } else {
       set[f] = v.slice(0, 60);
     }
