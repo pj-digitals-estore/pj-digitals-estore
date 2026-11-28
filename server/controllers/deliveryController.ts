@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { maskFinishedJob } from "../utils/driverView.js";
 import DeliveryPartner from "../models/DeliveryPartner.js";
 import Delivery from "../models/Delivery.js";
 import Order from "../models/Order.js";
@@ -199,7 +200,7 @@ export const getHistory = async (req: Request, res: Response) => {
 
     res.json({
       success: true,
-      data: jobs,
+      data: jobs.map((j: any) => maskFinishedJob(j.toObject ? j.toObject() : j)),
       completedDeliveries: req.driver.completedDeliveries,
       pagination: { total, page, pages: Math.ceil(total / limit) },
     });
