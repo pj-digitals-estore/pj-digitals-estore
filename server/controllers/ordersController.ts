@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { parsePhone } from "../utils/phone.js";
 import { closedMessage, hoursStatus } from "../utils/hours.js";
 import Order from "../models/Order.js";
 import Cart from "../models/Cart.js";
@@ -89,6 +90,9 @@ const resolveShippingAddress = async (req: Request) => {
   for (const f of ["street", "city", "state", "zipCode"]) {
     if (!address[f]) throw new HttpError(400, `Shipping address: ${f} is required`);
   }
+  const ph = parsePhone(address.phone); // numbers saved before country codes existed read as India
+  if (!ph.valid) throw new HttpError(400, "Add a valid mobile number to this address so the delivery partner can reach you");
+  address.phone = ph.e164;
   return address;
 };
 

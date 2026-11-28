@@ -111,6 +111,7 @@ export const reviewLimiter = rateLimit({
   name: "reviews", windowMs: 60 * 60_000, max: 30, key: byUserOrIp, skip: (r) => r.method !== "POST",
   message: "Too many reviews in a short time. Please try again later.",
 });
+export const geoLimiter = rateLimit({ name: "geo", windowMs: 60_000, max: 40 }); // each miss is one outside map-service call
 export const trackingLimiter = rateLimit({ name: "tracking", windowMs: 60_000, max: 120 }); // ad impressions/clicks
 export const shareLimiter = rateLimit({ name: "share", windowMs: 60_000, max: 120 }); // image rendering is CPU work
 export const brandLimiter = rateLimit({ name: "brand", windowMs: 60_000, max: 300 }); // icons are drawn on demand (cached after)

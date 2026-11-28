@@ -3,10 +3,11 @@ import { Request, Response } from "express";
 import { HttpError, sendError } from "../utils/http.js";
 import { cleanCoords } from "../utils/deliveryPricing.js";
 import { locationListText, resolveLocation } from "../utils/locations.js";
+import { parsePhone, phoneProblem } from "../utils/phone.js";
 
 const FIELDS = ["type", "fullName", "phone", "street", "city", "state", "zipCode", "country", "location", "landmark"] as const;
 
-const pickFields = async (body: any, currentLocation?: string) => {
+const pickFields = async (body: any, currentLocation?: string, requirePhone = false) => {
   const out: Record<string, any> = {};
   for (const f of FIELDS) {
     if (body[f] !== undefined) out[f] = typeof body[f] === "string" ? body[f].trim() : body[f];
@@ -16,6 +17,12 @@ const pickFields = async (body: any, currentLocation?: string) => {
     const real = await resolveLocation(out.location, currentLocation);
     if (!real) throw new HttpError(400, `Please choose a delivery location: ${await locationListText()}`);
     out.location = real;
+  }
+  // a mobile number is required, with country code; stored as +<code><number>
+  if (body.phone !== undefined || requirePhone) {
+    const p = parsePhone(body.phone);
+    if (!p.valid) throw new HttpError(400, phoneProblem(p) as string);
+    out.phone = p.e164;
   }
   // optional map pin; sending null/empty clears it, a bad pin is refused
   if (body.latitude !== undefined || body.longitude !== undefined) {
@@ -38,7 +45,8 @@ export const getAddress = async (req: Request, res: Response) => {
       isDefault: -1,
       createdAt: -1,
     });
-    res.json({ success: true, data: addresses });
+    // old addresses may have no number (or a broken one): flag them so the app can ask for it
+    res.json({ success: true, data: addresses.map((a: any) => ({ ...a.toObject(), phoneMissing: !parsePhone(a.phone).valid })) });
   } catch (error) {
     sendError(res, error, "Error fetching address");
   }
@@ -48,7 +56,7 @@ export const getAddress = async (req: Request, res: Response) => {
 // POST /api/address
 export const addAddress = async (req: Request, res: Response) => {
   try {
-    const data = await pickFields(req.body);
+    const data = await pickFields(req.body, undefined, true);
     const existingCount = await Address.countDocuments({ user: req.user._id });
 
     // first address is always the default
