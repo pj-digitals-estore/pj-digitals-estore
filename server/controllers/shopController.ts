@@ -397,6 +397,29 @@ export const updateShopOrderStatus = async (req: Request, res: Response) => {
   }
 };
 
+// PUT /api/shop/orders/:id/ready   body: { ready: true | false }
+// "Ready for dispatch": packed and waiting for the delivery partner. Only a label for the customer and the
+// driver; the order stays "processing".
+export const markOrderReady = async (req: Request, res: Response) => {
+  try {
+    const order: any = await Order.findOne({ _id: req.params.id, shop: req.shop._id });
+    if (!order) return res.status(404).json({ success: false, message: "Order not found" });
+    if (order.orderStatus !== "processing") {
+      return res.status(400).json({ success: false, message: order.orderStatus === "placed" ? "Accept the order first, then mark it ready." : `This order is already ${order.orderStatus}.` });
+    }
+    const ready = req.body?.ready !== false && req.body?.ready !== "false";
+    if (ready === !!order.readyAt) return res.json({ success: true, data: order }); // nothing to change
+    order.readyAt = ready ? new Date() : undefined;
+    await order.save();
+    if (ready) {
+      await notify(order.user, { type: "order", title: `Order ${order.orderNumber} is ready`, body: `${req.shop.name} has packed it and it is waiting for the delivery partner`, data: { orderId: order._id } });
+    }
+    res.json({ success: true, data: order });
+  } catch (error) {
+    sendError(res, error, "Failed to update order");
+  }
+};
+
 // ===================== OWNER: STATS / SETTLEMENTS =====================
 
 // GET /api/shop/stats?days=30

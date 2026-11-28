@@ -98,6 +98,7 @@ const orderSchema = new mongoose.Schema<IOrder>(
     notes: String,
     stockRestored: { type: Boolean, default: false },
     paidAt: Date,
+    readyAt: Date, // the shop marked it packed and waiting for the delivery partner
     deliveredAt: Date,
     invoiceNumber: { type: String, index: { unique: true, sparse: true } }, // e.g. INV/26-27/00042, given once the order is delivered
     invoiceDate: Date,

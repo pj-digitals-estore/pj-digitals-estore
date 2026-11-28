@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { customerDelivery, stageOf } from "../utils/tracking.js";
 import { parsePhone } from "../utils/phone.js";
 import { closedMessage, hoursStatus } from "../utils/hours.js";
 import Order from "../models/Order.js";
@@ -110,7 +111,7 @@ export const getOrders = async (req: Request, res: Response) => {
     const refunds: any[] = await Refund.find({ order: { $in: orders.map((o) => o._id) }, status: { $in: ["pending", "completed"] } }).select("order status amountPaise reference completedAt").lean();
     const byOrder = new Map<string, any[]>();
     for (const r of refunds) byOrder.set(String(r.order), [...(byOrder.get(String(r.order)) || []), r]);
-    const data = (await attachDeliveries(orders)).map((o: any) => ({ ...o, deliveryCode: codeForCustomer(o, mode), refund: refundView(byOrder.get(String(o._id)) || [], o) }));
+    const data = (await attachDeliveries(orders)).map((o: any) => ({ ...o, delivery: customerDelivery(o.delivery), stage: stageOf({ ...o, near: customerDelivery(o.delivery)?.driverLocation?.near }), deliveryCode: codeForCustomer(o, mode), refund: refundView(byOrder.get(String(o._id)) || [], o) }));
     res.json({ success: true, data });
   } catch (error) {
     sendError(res, error, "Failed to fetch orders");
@@ -161,6 +162,10 @@ export const getOrder = async (req: Request, res: Response) => {
     const [withDelivery] = await attachDeliveries([order]);
     // only the customer who ordered sees the delivery code (not the shop, the driver or an admin)
     const code = customerId === req.user._id.toString() ? codeForCustomer(order, (await getSettings()).deliveryOtp) : undefined;
+    if (customerId === req.user._id.toString()) { // the customer sees the driver only as far as tracking allows
+      const cd = customerDelivery(withDelivery.delivery);
+      return res.json({ success: true, data: { ...withDelivery, delivery: cd, stage: stageOf({ ...withDelivery, near: cd?.driverLocation?.near }), ...(code ? { deliveryCode: code } : {}) } });
+    }
     return res.json({ success: true, data: code ? { ...withDelivery, deliveryCode: code } : withDelivery });
   } catch (error) {
     sendError(res, error, "Failed to fetch order");
