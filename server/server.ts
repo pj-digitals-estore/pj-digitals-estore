@@ -30,6 +30,7 @@ import { health, healthDetails } from "./controllers/healthController.js";
 import { ensureCategories } from "./utils/categories.js";
 import { ensureLocations } from "./utils/locations.js";
 import { MEDIA_DIR } from "./utils/imageStore.js";
+import { publicCache } from "./middleware/publicCache.js";
 import { apiLimiter, brandLimiter, geoLimiter, orderLimiter, reviewLimiter, securityHeaders, shareLimiter, supportLimiter, trackingLimiter, writeLimiter } from "./middleware/security.js";
 import { shareImage, shareProduct, shareSite } from "./controllers/shareController.js";
 import { feedGoogle } from "./controllers/feedController.js";
@@ -127,7 +128,7 @@ app.use("/api", writeLimiter); // per account for anything that changes data
 
 const port = process.env.PORT || 3000;
 
-app.use("/api/products", ProductRouter);
+app.use("/api/products", publicCache(20), ProductRouter);
 app.use("/api/cart", CartRouter);
 app.use("/api/orders", orderLimiter, OrderRouter);
 app.use("/api/subscriptions", SubscriptionRouter);
@@ -135,14 +136,14 @@ app.use("/api/payments", PaymentRouter);
 app.use("/api/address", AddressRouter);
 app.use("/api/geo", geoLimiter, GeoRouter);
 app.use("/api/wishlist", WishlistRouter);
-app.use("/api/shops", ShopDirectoryRouter);
+app.use("/api/shops", publicCache(20), ShopDirectoryRouter);
 app.use("/api/shop", ShopOwnerRouter);
 app.use("/api/delivery", DeliveryRouter);
 app.use("/api/ads", trackingLimiter, PublicAdsRouter);
 app.use("/api/notifications", NotificationRouter);
 app.use("/api/support", supportLimiter, SupportRouter);
 app.use("/api/me", MeRouter);
-app.use("/api/meta", MetaRouter);
+app.use("/api/meta", publicCache(60), MetaRouter);
 app.use("/api/admin", AdminRouter);
 app.use("/api/dealer", DealerRouter);
 

@@ -113,6 +113,12 @@ const orderSchema = new mongoose.Schema<IOrder>(
 );
 
 orderSchema.index({ createdAt: -1 });
+// My orders, a shop's order list/queue, admin filters, and the "unpaid / stuck" sweeps all filter then sort by date
+orderSchema.index({ user: 1, createdAt: -1 });
+orderSchema.index({ shop: 1, orderStatus: 1, createdAt: -1 });
+orderSchema.index({ orderStatus: 1, createdAt: -1 });
+orderSchema.index({ paymentStatus: 1, createdAt: -1 });
+orderSchema.index({ settlement: 1 }, { sparse: true });
 
 const Order = mongoose.model<IOrder>("Order", orderSchema);
 

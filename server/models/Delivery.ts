@@ -52,4 +52,9 @@ const deliverySchema = new Schema(
   { timestamps: true },
 );
 
+// a driver's active jobs and history, and the admin delivery board
+deliverySchema.index({ driver: 1, status: 1 });
+deliverySchema.index({ driver: 1, updatedAt: -1 });
+deliverySchema.index({ status: 1, updatedAt: -1 });
+
 export default mongoose.model("Delivery", deliverySchema);

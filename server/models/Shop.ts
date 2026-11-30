@@ -56,5 +56,6 @@ const shopSchema = new Schema(
 );
 
 shopSchema.index({ name: "text", description: "text" });
+shopSchema.index({ status: 1, location: 1 }); // the public shop list
 
 export default mongoose.model("Shop", shopSchema);

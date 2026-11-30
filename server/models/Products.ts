@@ -46,6 +46,8 @@ productSchema.index(
   { unique: true, partialFilterExpression: { barcode: { $type: "string" } } },
 );
 productSchema.index({ isActive: 1, category: 1, price: 1 });
+productSchema.index({ shop: 1, isActive: 1, stock: 1 }); // a shop's catalogue and low-stock checks
+productSchema.index({ isActive: 1, createdAt: -1 }); // "newest" on the home page
 
 const Product = mongoose.model<IProduct>("Product", productSchema);
 
