@@ -3,11 +3,14 @@ import CouponRedemption from "../models/CouponRedemption.js";
 import Order from "../models/Order.js";
 import { HttpError } from "./http.js";
 import { paiseOf } from "./money.js";
-import { checkCoupon, normalizeCode } from "./coupons.js";
+import { CartLine, checkCoupon, eligibleAmount, normalizeCode } from "./coupons.js";
 import { releasePoints } from "./loyaltyService.js";
 
-/** Looks the code up and checks it for this user and cart. Returns the coupon and the discount, or a reason. */
-export const evaluateForUser = async (rawCode: unknown, userId: any, subtotal: number) => {
+/**
+ * Looks the code up and checks it for this customer and this whole checkout. `groups` are the shop orders'
+ * goods lines. Returns the coupon, the goods discount (on eligible items only) and any delivery fee waived.
+ */
+export const evaluateCheckoutCoupon = async (rawCode: unknown, userId: any, groups: { lines: CartLine[] }[], fee: number) => {
   const code = normalizeCode(rawCode);
   if (!code) return { ok: false as const, reason: "That is not a valid coupon code." };
   const coupon: any = await Coupon.findOne({ code });
@@ -16,15 +19,24 @@ export const evaluateForUser = async (rawCode: unknown, userId: any, subtotal: n
     CouponRedemption.countDocuments({ coupon: coupon._id, user: userId }),
     coupon.firstOrderOnly ? Order.countDocuments({ user: userId, orderStatus: { $ne: "cancelled" } }) : Promise.resolve(0),
   ]);
-  const result = checkCoupon(coupon, { subtotal, userUses, userOrders });
-  return result.ok ? { ok: true as const, coupon, discount: result.discount } : { ok: false as const, reason: result.reason };
+  const all = groups.flatMap((g) => g.lines);
+  const subtotal = all.reduce((s, l) => s + l.amount, 0);
+  const result = checkCoupon(coupon, { subtotal, eligibleSubtotal: eligibleAmount(coupon, all), fee, userId, userUses, userOrders });
+  if (!result.ok) return { ok: false as const, reason: result.reason };
+  return {
+    ok: true as const,
+    coupon,
+    couponDiscount: result.discount,
+    shippingDiscount: result.shippingDiscount ?? 0,
+    eligible: groups.map((g) => eligibleAmount(coupon, g.lines)), // per shop order, for sharing the discount
+  };
 };
 
 /**
  * Counts the use. The update is conditional, so two checkouts racing for the last use can't both win, and the
  * unique redemption row stops one checkout counting twice. Throws a customer-facing error when it loses.
  */
-export const claimCoupon = async (coupon: any, userId: any, checkoutId: string, discount: number) => {
+export const claimCoupon = async (coupon: any, userId: any, checkoutId: string, discount: number, shippingDiscount = 0) => {
   const limited = coupon.usageLimit != null;
   const updated = await Coupon.findOneAndUpdate(
     { _id: coupon._id, isActive: true, ...(limited ? { usedCount: { $lt: coupon.usageLimit } } : {}) },
@@ -33,7 +45,7 @@ export const claimCoupon = async (coupon: any, userId: any, checkoutId: string, 
   );
   if (!updated) throw new HttpError(400, "This coupon has just been fully used.");
   try {
-    await CouponRedemption.create({ coupon: coupon._id, user: userId, checkoutId, code: coupon.code, discountPaise: paiseOf(discount) });
+    await CouponRedemption.create({ coupon: coupon._id, user: userId, checkoutId, code: coupon.code, discountPaise: paiseOf(discount) + paiseOf(shippingDiscount), goodsDiscountPaise: paiseOf(discount), shippingDiscountPaise: paiseOf(shippingDiscount) });
     const mine = await CouponRedemption.countDocuments({ coupon: coupon._id, user: userId });
     if (mine > (coupon.perUserLimit ?? 1)) throw new HttpError(400, "You have already used this coupon.");
   } catch (err) {

@@ -61,6 +61,7 @@ const orderSchema = new mongoose.Schema<IOrder>(
     },
     currency: { type: String, default: "INR" },
     discount: { type: Number, default: 0, min: 0 }, // coupon discount on the goods (platform-paid)
+    shippingDiscount: { type: Number, default: 0, min: 0 }, // delivery fee waived by a free-delivery coupon (shippingCost is what was charged)
     couponCode: String,
     pointsDiscount: { type: Number, default: 0, min: 0 }, // part of `discount` paid with loyalty points (the rest is the coupon)
     refundedPaise: { type: Number, default: 0, min: 0 }, // total paid back to the customer so far (see Refund / LedgerEntry)
@@ -89,6 +90,7 @@ const orderSchema = new mongoose.Schema<IOrder>(
           taxPaise: Number,
           totalPaise: Number,
           discountPaise: Number,
+          shippingDiscountPaise: Number,
           commissionPaise: Number,
           sellerPaise: Number,
         },
@@ -98,6 +100,7 @@ const orderSchema = new mongoose.Schema<IOrder>(
     notes: String,
     stockRestored: { type: Boolean, default: false },
     paidAt: Date,
+    readyAt: Date, // the shop marked it packed and waiting for the delivery partner
     deliveredAt: Date,
     invoiceNumber: { type: String, index: { unique: true, sparse: true } }, // e.g. INV/26-27/00042, given once the order is delivered
     invoiceDate: Date,
@@ -110,6 +113,12 @@ const orderSchema = new mongoose.Schema<IOrder>(
 );
 
 orderSchema.index({ createdAt: -1 });
+// My orders, a shop's order list/queue, admin filters, and the "unpaid / stuck" sweeps all filter then sort by date
+orderSchema.index({ user: 1, createdAt: -1 });
+orderSchema.index({ shop: 1, orderStatus: 1, createdAt: -1 });
+orderSchema.index({ orderStatus: 1, createdAt: -1 });
+orderSchema.index({ paymentStatus: 1, createdAt: -1 });
+orderSchema.index({ settlement: 1 }, { sparse: true });
 
 const Order = mongoose.model<IOrder>("Order", orderSchema);
 

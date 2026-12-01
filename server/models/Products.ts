@@ -15,6 +15,8 @@ const productSchema = new Schema<IProduct>(
     barcode: { type: String, trim: true },
     sku: { type: String, trim: true },
     brand: { type: String, trim: true },
+    mpn: { type: String, trim: true }, // manufacturer part number (Google Shopping)
+    condition: { type: String, enum: ["new", "refurbished", "used"] }, // unset = new
     unit: { type: String, trim: true }, // e.g. "pcs", "kg", "500 ml"
     images: [{ type: String }],
     sizes: [{ type: String }],
@@ -44,6 +46,8 @@ productSchema.index(
   { unique: true, partialFilterExpression: { barcode: { $type: "string" } } },
 );
 productSchema.index({ isActive: 1, category: 1, price: 1 });
+productSchema.index({ shop: 1, isActive: 1, stock: 1 }); // a shop's catalogue and low-stock checks
+productSchema.index({ isActive: 1, createdAt: -1 }); // "newest" on the home page
 
 const Product = mongoose.model<IProduct>("Product", productSchema);
 

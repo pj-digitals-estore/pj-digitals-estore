@@ -22,6 +22,7 @@ import {
   listShops,
   updateMyShop,
   updateShopOrderStatus,
+  markOrderReady,
   updateStock,
 } from "../controllers/shopController.js";
 import {
@@ -77,6 +78,7 @@ ShopOwnerRouter.post("/inventory/:id/adjust", loadShop(true), validateObjectId("
 ShopOwnerRouter.get("/orders/export.csv", loadShop(true), exportShopOrders); // before "/orders/:id/..."
 ShopOwnerRouter.get("/orders", loadShop(true), getShopOrders);
 ShopOwnerRouter.put("/orders/:id/status", loadShop(true), validateObjectId("id"), updateShopOrderStatus);
+ShopOwnerRouter.put("/orders/:id/ready", loadShop(true), validateObjectId("id"), markOrderReady);
 
 ShopOwnerRouter.get("/drivers", loadShop(true), listAssignableDrivers);
 ShopOwnerRouter.post("/orders/:id/assign", loadShop(true), validateObjectId("id"), assignOrderToDriver);

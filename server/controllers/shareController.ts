@@ -6,6 +6,7 @@ import sharp from "sharp";
 import Product from "../models/Products.js";
 import { MEDIA_DIR, keyFromUrl } from "../utils/imageStore.js";
 import { loadBrand, siteUrl as brandSiteUrl } from "../utils/brand.js";
+import { productIdFromParam } from "../utils/seo.js";
 
 /**
  * Link previews. WhatsApp, Telegram, Facebook & co. read a page's <meta> tags WITHOUT running
@@ -64,7 +65,7 @@ export const shareProduct = async (req: Request, res: Response) => {
     res.status(status).type("html").set("Cache-Control", "public, max-age=300").send(page);
   };
   try {
-    const id = String(req.params.id);
+    const id = productIdFromParam(String(req.params.id)) || "";
     const p: any = /^[a-f0-9]{24}$/.test(id)
       ? await Product.findOne({ _id: id, isActive: true }).select("name description price comparePrice images brand unit shop").populate("shop", "name")
       : null;

@@ -1,4 +1,6 @@
 import { Request, Response } from "express";
+import { customerDelivery, metresBetween, nearMetres, stageOf } from "../utils/tracking.js";
+import { maskFinishedJob } from "../utils/driverView.js";
 import DeliveryPartner from "../models/DeliveryPartner.js";
 import Delivery from "../models/Delivery.js";
 import Order from "../models/Order.js";
@@ -132,8 +134,25 @@ export const updateLocation = async (req: Request, res: Response) => {
     if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
       return res.status(400).json({ success: false, message: "Valid lat and lng are required" });
     }
+    // phones may send often; one update every 4 seconds is plenty (the rest are acknowledged and ignored)
+    const last = req.driver.currentLocation?.updatedAt ? new Date(req.driver.currentLocation.updatedAt).getTime() : 0;
+    if (Date.now() - last < 4000) return res.json({ success: true, data: req.driver.currentLocation, skipped: true });
     req.driver.currentLocation = { lat, lng, updatedAt: new Date() };
     await req.driver.save();
+
+    // tell the customer once when the driver gets close (a failure here never fails the location update)
+    try {
+      const jobs: any[] = await Delivery.find({ driver: req.driver._id, status: { $in: ["picked_up", "on_the_way"] }, nearNotifiedAt: { $exists: false } }).select("order drop").limit(5);
+      for (const j of jobs) {
+        const pin = { lat: j.drop?.latitude, lng: j.drop?.longitude };
+        if (!Number.isFinite(pin.lat) || !Number.isFinite(pin.lng)) continue;
+        if (metresBetween({ lat, lng }, pin as any) > nearMetres()) continue;
+        const claimed = await Delivery.updateOne({ _id: j._id, nearNotifiedAt: { $exists: false } }, { $set: { nearNotifiedAt: new Date() } });
+        if (claimed.modifiedCount !== 1) continue;
+        const o: any = await Order.findById(j.order).select("user orderNumber");
+        if (o) await notify(o.user, { type: "delivery", title: "Your delivery partner is nearby", body: `${o.orderNumber} will reach you shortly`, data: { orderId: o._id, deliveryId: j._id } });
+      }
+    } catch (e) { console.error("near-notification failed:", (e as Error).message); }
     res.json({ success: true, data: req.driver.currentLocation });
   } catch (error) {
     sendError(res, error, "Failed to update location");
@@ -199,7 +218,7 @@ export const getHistory = async (req: Request, res: Response) => {
 
     res.json({
       success: true,
-      data: jobs,
+      data: jobs.map((j: any) => maskFinishedJob(j.toObject ? j.toObject() : j)),
       completedDeliveries: req.driver.completedDeliveries,
       pagination: { total, page, pages: Math.ceil(total / limit) },
     });
@@ -295,8 +314,8 @@ export const updateJobStatus = async (req: Request, res: Response) => {
     } else if (status === "on_the_way") {
       await notify(order.user, {
         type: "delivery",
-        title: "Delivery partner is nearby",
-        body: `${order.orderNumber} is on the way`,
+        title: "Your order is out for delivery",
+        body: `${order.orderNumber} is on the way to you`,
         data: orderRef,
       });
     } else if (status === "delivered") {
@@ -342,34 +361,34 @@ export const updateJobStatus = async (req: Request, res: Response) => {
   }
 };
 
-// GET /api/orders/:id/tracking  (customer) -> delivery status + driver location
+// GET /api/orders/:id/tracking  (customer, own orders only) -> stage, delivery status, and the driver's position while in transit
 export const getOrderTracking = async (req: Request, res: Response) => {
   try {
     const order: any = await Order.findOne({ _id: req.params.id, user: req.user._id }).select(
-      "_id orderStatus",
+      "_id orderStatus paymentMethod paymentStatus readyAt shop",
     );
     if (!order) {
       return res.status(404).json({ success: false, message: "Order not found" });
     }
     const delivery: any = await Delivery.findOne({ order: order._id })
-      .select("status timeline pickup drop pickedUpAt deliveredAt driver")
+      .select("status timeline pickup drop pickedUpAt deliveredAt driver failureReason")
       .populate("driver", "fullName phone vehicleType vehicleNumber currentLocation");
+    const shop: any = order.shop ? await Shop.findById(order.shop).select("coordinates name").lean() : null;
 
+    const view: any = customerDelivery(delivery);
+    const stage = stageOf({ ...order.toObject(), delivery: view, near: view?.driverLocation?.near });
+    const dropLat = delivery?.drop?.latitude, dropLng = delivery?.drop?.longitude;
+    res.set("Cache-Control", "no-store");
     res.json({
       success: true,
       data: {
         orderStatus: order.orderStatus,
-        delivery: delivery
-          ? {
-              status: delivery.status,
-              timeline: delivery.timeline,
-              driver: delivery.driver,
-              // live location only while the order is actually in transit
-              driverLocation: ["picked_up", "on_the_way"].includes(delivery.status)
-                ? delivery.driver?.currentLocation
-                : undefined,
-            }
-          : null,
+        stage,
+        delivery: view && { ...view, failureReason: delivery.failureReason },
+        // the customer's own pin, so the map can show where the driver is heading
+        destination: Number.isFinite(dropLat) && Number.isFinite(dropLng) ? { lat: dropLat, lng: dropLng } : undefined,
+        shopLocation: shop?.coordinates?.lat != null ? { lat: shop.coordinates.lat, lng: shop.coordinates.lng, name: shop.name } : undefined,
+        serverTime: new Date().toISOString(),
       },
     });
   } catch (error) {

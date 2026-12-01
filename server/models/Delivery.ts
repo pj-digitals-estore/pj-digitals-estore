@@ -44,11 +44,17 @@ const deliverySchema = new Schema(
     pickedUpAt: Date,
     deliveredAt: Date,
     failureReason: String,
+    nearNotifiedAt: Date, // the customer has been told the driver is close (once per delivery)
     otpAttempts: { type: Number, default: 0 }, // wrong delivery codes typed so far
     driverFee: { type: Number, default: 0 }, // earned by the driver on delivery
     driverSettlement: { type: Schema.Types.ObjectId, ref: "DriverSettlement", index: true },
   },
   { timestamps: true },
 );
+
+// a driver's active jobs and history, and the admin delivery board
+deliverySchema.index({ driver: 1, status: 1 });
+deliverySchema.index({ driver: 1, updatedAt: -1 });
+deliverySchema.index({ status: 1, updatedAt: -1 });
 
 export default mongoose.model("Delivery", deliverySchema);

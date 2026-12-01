@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { parseScheduleInput } from "../utils/hours.js";
 import Shop from "../models/Shop.js";
 import Product from "../models/Products.js";
 import Order from "../models/Order.js";
@@ -49,6 +50,7 @@ const PROFILE_FIELDS = [
   "location",
   "openingHours",
   "isOpen",
+  "closedReason",
 ] as const;
 
 const pickProfile = (body: any) => {
@@ -192,6 +194,12 @@ export const updateMyShop = async (req: Request, res: Response) => {
   try {
     const shop = req.shop;
     const updates = pickProfile(req.body);
+    if (req.body.schedule !== undefined) {
+      const r = parseScheduleInput(req.body.schedule);
+      if (r.error) return res.status(400).json({ success: false, message: r.error });
+      updates.schedule = r.schedule ?? undefined;
+    }
+    if (updates.isOpen === true || updates.isOpen === "true") updates.closedReason = ""; // reopening clears the note
 
     if (updates.location) {
       const loc = await resolveLocation(updates.location, shop.location); // keeping the current one is always allowed
@@ -383,6 +391,29 @@ export const updateShopOrderStatus = async (req: Request, res: Response) => {
       data: { orderId: order._id },
     });
 
+    res.json({ success: true, data: order });
+  } catch (error) {
+    sendError(res, error, "Failed to update order");
+  }
+};
+
+// PUT /api/shop/orders/:id/ready   body: { ready: true | false }
+// "Ready for dispatch": packed and waiting for the delivery partner. Only a label for the customer and the
+// driver; the order stays "processing".
+export const markOrderReady = async (req: Request, res: Response) => {
+  try {
+    const order: any = await Order.findOne({ _id: req.params.id, shop: req.shop._id });
+    if (!order) return res.status(404).json({ success: false, message: "Order not found" });
+    if (order.orderStatus !== "processing") {
+      return res.status(400).json({ success: false, message: order.orderStatus === "placed" ? "Accept the order first, then mark it ready." : `This order is already ${order.orderStatus}.` });
+    }
+    const ready = req.body?.ready !== false && req.body?.ready !== "false";
+    if (ready === !!order.readyAt) return res.json({ success: true, data: order }); // nothing to change
+    order.readyAt = ready ? new Date() : undefined;
+    await order.save();
+    if (ready) {
+      await notify(order.user, { type: "order", title: `Order ${order.orderNumber} is ready`, body: `${req.shop.name} has packed it and it is waiting for the delivery partner`, data: { orderId: order._id } });
+    }
     res.json({ success: true, data: order });
   } catch (error) {
     sendError(res, error, "Failed to update order");

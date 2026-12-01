@@ -10,6 +10,7 @@ import CartRouter from "./routes/cartRoutes.js";
 import OrderRouter from "./routes/ordersRoute.js";
 import SubscriptionRouter from "./routes/subscriptionRoutes.js";
 import AddressRouter from "./routes/addressRoutes.js";
+import GeoRouter from "./routes/geoRoutes.js";
 import AdminRouter from "./routes/adminRoutes.js";
 import DealerRouter from "./routes/dealerRoutes.js";
 import WishlistRouter from "./routes/wishlistRoutes.js";
@@ -29,8 +30,11 @@ import { health, healthDetails } from "./controllers/healthController.js";
 import { ensureCategories } from "./utils/categories.js";
 import { ensureLocations } from "./utils/locations.js";
 import { MEDIA_DIR } from "./utils/imageStore.js";
-import { apiLimiter, brandLimiter, orderLimiter, reviewLimiter, securityHeaders, shareLimiter, supportLimiter, trackingLimiter, writeLimiter } from "./middleware/security.js";
+import { publicCache } from "./middleware/publicCache.js";
+import { apiLimiter, brandLimiter, geoLimiter, orderLimiter, reviewLimiter, securityHeaders, shareLimiter, supportLimiter, trackingLimiter, writeLimiter } from "./middleware/security.js";
 import { shareImage, shareProduct, shareSite } from "./controllers/shareController.js";
+import { feedGoogle } from "./controllers/feedController.js";
+import { robots, seoListing, seoProduct, seoShops, seoSite, sitemap } from "./controllers/seoController.js";
 import { brandFile, brandIcon, brandManifest } from "./controllers/brandController.js";
 import { alertOps, errorText, escapeHtml, sendTelegram } from "./utils/telegram.js";
 import { startJobs } from "./utils/jobs.js";
@@ -105,6 +109,13 @@ app.use(
 // Link previews for WhatsApp/Telegram/etc. (the website's nginx sends crawlers here). No auth needed.
 app.get("/share/product/:id", shareLimiter, shareProduct);
 app.get("/share/site", shareLimiter, shareSite);
+app.get("/seo/site", shareLimiter, seoSite);
+app.get("/seo/product/:param", shareLimiter, seoProduct);
+app.get("/seo/shop", shareLimiter, seoListing);
+app.get("/seo/shops", shareLimiter, seoShops);
+app.get("/seo/sitemap.xml", shareLimiter, sitemap);
+app.get("/seo/robots.txt", shareLimiter, robots);
+app.get("/feed/google.xml", shareLimiter, feedGoogle);
 app.get("/brand/manifest.webmanifest", brandLimiter, brandManifest);
 app.get("/brand/icon/:file", brandLimiter, brandIcon);
 app.get("/brand/file/:name", brandLimiter, brandFile);
@@ -117,21 +128,22 @@ app.use("/api", writeLimiter); // per account for anything that changes data
 
 const port = process.env.PORT || 3000;
 
-app.use("/api/products", ProductRouter);
+app.use("/api/products", publicCache(20), ProductRouter);
 app.use("/api/cart", CartRouter);
 app.use("/api/orders", orderLimiter, OrderRouter);
 app.use("/api/subscriptions", SubscriptionRouter);
 app.use("/api/payments", PaymentRouter);
 app.use("/api/address", AddressRouter);
+app.use("/api/geo", geoLimiter, GeoRouter);
 app.use("/api/wishlist", WishlistRouter);
-app.use("/api/shops", ShopDirectoryRouter);
+app.use("/api/shops", publicCache(20), ShopDirectoryRouter);
 app.use("/api/shop", ShopOwnerRouter);
 app.use("/api/delivery", DeliveryRouter);
 app.use("/api/ads", trackingLimiter, PublicAdsRouter);
 app.use("/api/notifications", NotificationRouter);
 app.use("/api/support", supportLimiter, SupportRouter);
 app.use("/api/me", MeRouter);
-app.use("/api/meta", MetaRouter);
+app.use("/api/meta", publicCache(60), MetaRouter);
 app.use("/api/admin", AdminRouter);
 app.use("/api/dealer", DealerRouter);
 
