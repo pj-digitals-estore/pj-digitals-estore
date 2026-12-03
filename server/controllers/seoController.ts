@@ -185,25 +185,28 @@ export const robots = (_req: Request, res: Response) => {
 
 // GET /seo/sitemap.xml   rebuilt at most once an hour; always current within that hour
 let cache: { at: number; xml: string } | null = null;
+
+/** Every public page, as the sitemap lists it. IndexNow's "send all pages" uses the same list. */
+export const siteEntries = async () => {
+  const site = siteUrl();
+  const hidden = await hiddenShopIds();
+  const [cats, shops, products] = await Promise.all([
+    activeCategories(),
+    Shop.find({ status: "approved" }).select("_id updatedAt").lean(),
+    Product.find({ isActive: true, shop: { $nin: hidden } }).sort({ updatedAt: -1 }).limit(45000).select("name updatedAt").lean(),
+  ]);
+  return [
+    { loc: `${site}/` }, { loc: `${site}/shop` }, { loc: `${site}/shops` },
+    ...cats.map((c) => ({ loc: `${site}/shop?category=${encodeURIComponent(c)}` })),
+    ...shops.map((s: any) => ({ loc: `${site}/shop?shop=${s._id}`, lastmod: s.updatedAt })),
+    ...products.map((p: any) => ({ loc: `${site}${productPath(p)}`, lastmod: p.updatedAt })),
+  ] as { loc: string; lastmod?: Date | string }[];
+};
+
 export const sitemap = async (_req: Request, res: Response) => {
   try {
     if (!cache || Date.now() - cache.at > 60 * 60 * 1000) {
-      const site = siteUrl();
-      const hidden = await hiddenShopIds();
-      const [cats, shops, products] = await Promise.all([
-        activeCategories(),
-        Shop.find({ status: "approved" }).select("_id updatedAt").lean(),
-        Product.find({ isActive: true, shop: { $nin: hidden } }).sort({ updatedAt: -1 }).limit(45000).select("name updatedAt").lean(),
-      ]);
-      cache = {
-        at: Date.now(),
-        xml: sitemapXml([
-          { loc: `${site}/` }, { loc: `${site}/shop` }, { loc: `${site}/shops` },
-          ...cats.map((c) => ({ loc: `${site}/shop?category=${encodeURIComponent(c)}` })),
-          ...shops.map((s: any) => ({ loc: `${site}/shop?shop=${s._id}`, lastmod: s.updatedAt })),
-          ...products.map((p: any) => ({ loc: `${site}${productPath(p)}`, lastmod: p.updatedAt })),
-        ]),
-      };
+      cache = { at: Date.now(), xml: sitemapXml(await siteEntries()) };
     }
     res.type("application/xml").set("Cache-Control", "public, max-age=3600").send(cache.xml);
   } catch (e) {

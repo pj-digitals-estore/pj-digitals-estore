@@ -11,6 +11,7 @@ import { normalizeBarcode } from "../utils/catalog.js";
 import { logMovements, MovementReason } from "../utils/stockLog.js";
 import { Existing, FIELD_OF, IMPORT_TEMPLATE, parseCsv, planImport } from "../utils/csvImport.js";
 import { rememberInCatalog } from "../utils/catalog.js";
+import { notifyProduct } from "../utils/indexnowService.js";
 import { resolveCategory } from "../utils/categories.js";
 
 /**
@@ -325,6 +326,7 @@ export const importInventory = async (req: Request, res: Response) => {
         if (r.action === "create") {
           const p: any = await Product.create({ ...r.set, description: r.name, images: [], shop: req.shop._id });
           created++;
+          notifyProduct(p);
           if (r.set!.stock > 0) moves.push({ shop: req.shop._id, product: p._id, delta: r.set!.stock, reason: "restock", note: "CSV import (new product)", costPrice: r.set!.costPrice, by: req.user?._id });
           await rememberInCatalog(p, req.shop._id);
         } else if (r.action === "update") {
@@ -333,6 +335,7 @@ export const importInventory = async (req: Request, res: Response) => {
           const p: any = await Product.findOneAndUpdate({ _id: r.productId, shop: req.shop._id }, u, { new: true });
           if (!p) { failures.push({ line: r.line, name: r.name, error: "Product no longer exists" }); continue; }
           updated++;
+          notifyProduct(p);
           if (r.stockDelta) moves.push({ shop: req.shop._id, product: p._id, delta: r.stockDelta, reason: "count", note: "CSV import", by: req.user?._id });
         }
       } catch (e: any) {

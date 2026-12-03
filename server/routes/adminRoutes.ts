@@ -1,5 +1,6 @@
 import { adminBrand } from "../controllers/brandController.js";
 import { feedHealth } from "../controllers/feedController.js";
+import { adminIndexNowStatus, adminIndexNowSubmitAll } from "../controllers/indexnowController.js";
 import express from "express";
 import { authorize, protect } from "../middleware/auth.js";
 import { validateObjectId } from "../middleware/validate.js";
@@ -174,6 +175,8 @@ AdminRouter.post("/refunds", adminCreateRefund);
 AdminRouter.put("/refunds/:id/complete", validateObjectId("id"), adminCompleteRefund);
 AdminRouter.put("/refunds/:id/cancel", validateObjectId("id"), adminCancelRefund);
 AdminRouter.get("/feed/health", feedHealth);
+AdminRouter.get("/indexnow", adminIndexNowStatus);
+AdminRouter.post("/indexnow/submit-all", adminIndexNowSubmitAll);
 AdminRouter.get("/ledger", adminLedger);
 AdminRouter.post("/ledger/backfill", adminLedgerBackfill);
 AdminRouter.get("/reports/sales", salesReport);
