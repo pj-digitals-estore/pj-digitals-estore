@@ -16,6 +16,7 @@ import { fillDays } from "../utils/stats.js";
 import { toCsv } from "../utils/payouts.js";
 import { shopMayAssignDrivers } from "./shopDispatchController.js";
 import { adjustStock } from "./inventoryController.js";
+import { notifyShop } from "../utils/indexnowService.js";
 
 const slugify = (name: string) =>
   name
@@ -222,6 +223,7 @@ export const updateMyShop = async (req: Request, res: Response) => {
     shop.set(updates);
     await shop.save();
     if (newLogo && oldLogo) await destroyImages([oldLogo]);
+    if (shop.status === "approved") notifyShop(shop._id); // a shop that is not live has no page to announce
 
     res.json({ success: true, data: shop });
   } catch (error) {

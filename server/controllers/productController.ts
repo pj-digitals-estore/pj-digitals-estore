@@ -7,6 +7,7 @@ import { rankDocs } from "../utils/search.js";
 import { cloneImage, destroyImages, ImageError, uploadImage } from "../utils/imageStore.js";
 import CatalogItem from "../models/CatalogItem.js";
 import { cleanExtras, rememberInCatalog } from "../utils/catalog.js";
+import { notifyProduct } from "../utils/indexnowService.js";
 
 // --------------------------------------------------
 // HELPERS
@@ -311,6 +312,7 @@ export const createProduct = async (req: Request, res: Response) => {
       sizes: parseSizes(req.body.sizes),
     });
     await rememberInCatalog(product, req.shop?._id);
+    notifyProduct(product);
 
     return res.status(201).json({ success: true, data: product });
   } catch (error: any) {
@@ -402,6 +404,7 @@ export const updateProduct = async (req: Request, res: Response) => {
       runValidators: true,
     });
     if (product) await rememberInCatalog(product, existing.shop);
+    notifyProduct(product);
 
     if (removed.length) await destroyImages(removed);
 
@@ -435,6 +438,7 @@ export const deleteProduct = async (req: Request, res: Response) => {
 
     await Product.findByIdAndDelete(req.params.id);
     await destroyImages(product.images || []);
+    notifyProduct(product); // the address now answers "not found": tell the search engines to drop it
 
     return res.json({ success: true, message: "Product deleted successfully" });
   } catch (error) {

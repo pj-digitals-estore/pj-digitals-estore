@@ -35,6 +35,7 @@ import { apiLimiter, brandLimiter, geoLimiter, orderLimiter, reviewLimiter, secu
 import { shareImage, shareProduct, shareSite } from "./controllers/shareController.js";
 import { feedGoogle } from "./controllers/feedController.js";
 import { robots, seoListing, seoProduct, seoShops, seoSite, sitemap } from "./controllers/seoController.js";
+import { indexNowKeyFile } from "./controllers/indexnowController.js";
 import { brandFile, brandIcon, brandManifest } from "./controllers/brandController.js";
 import { alertOps, errorText, escapeHtml, sendTelegram } from "./utils/telegram.js";
 import { startJobs } from "./utils/jobs.js";
@@ -115,6 +116,7 @@ app.get("/seo/shop", shareLimiter, seoListing);
 app.get("/seo/shops", shareLimiter, seoShops);
 app.get("/seo/sitemap.xml", shareLimiter, sitemap);
 app.get("/seo/robots.txt", shareLimiter, robots);
+app.get("/seo/indexnow-key/:file", shareLimiter, indexNowKeyFile);
 app.get("/feed/google.xml", shareLimiter, feedGoogle);
 app.get("/brand/manifest.webmanifest", brandLimiter, brandManifest);
 app.get("/brand/icon/:file", brandLimiter, brandIcon);

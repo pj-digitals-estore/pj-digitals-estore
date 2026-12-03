@@ -13,6 +13,7 @@ import { HttpError, round2, sendError } from "../utils/http.js";
 import { destroyImages, uploadImage } from "../utils/imageStore.js";
 import { notify } from "../utils/notify.js";
 import { logActivity } from "../utils/activity.js";
+import { notifyShop } from "../utils/indexnowService.js";
 import { recordPayment } from "../utils/ledger.js";
 import { setUserRole } from "../utils/roles.js";
 import { getSettings, saveSettings } from "../utils/settings.js";
@@ -102,6 +103,7 @@ export const adminCreateShop = async (req: Request, res: Response) => {
     await setUserRole(owner, "shop_owner");
     await notify(owner._id, { type: "shop", title: `Your shop "${shop.name}" is ready`, body: "You can now add products and receive orders.", data: { shopId: shop._id } });
     await logActivity(req, "shop.created_by_admin", "Shop", shop._id, { owner: owner._id });
+    notifyShop(shop._id);
     res.status(201).json({ success: true, data: shop });
   } catch (error) {
     if (logo) await destroyImages([logo]);
@@ -173,6 +175,7 @@ export const adminUpdateShop = async (req: Request, res: Response) => {
     await shop.save();
     if (newLogo && oldLogo) await destroyImages([oldLogo]);
     await logActivity(req, "shop.edited_by_admin", "Shop", shop._id, { fields: Object.keys(b) });
+    notifyShop(shop._id);
     res.json({ success: true, data: shop });
   } catch (error) {
     if (newLogo) await destroyImages([newLogo]);
