@@ -491,7 +491,9 @@ export const getQuote = async (req: Request, res: Response) => {
     const cart: any = await Cart.findOne({ user: req.user._id }).populate("items.product");
     // The delivery location decides the fee: the address chosen at checkout (?addressId=), else the default one.
     const wanted = typeof req.query.addressId === "string" && req.query.addressId ? { _id: req.query.addressId, user: req.user._id } : { user: req.user._id, isDefault: true };
-    const addr: any = await Address.findOne(wanted).select("location").lean().catch(() => null);
+    // a customer typing a new address has no saved one yet: the area they picked (?location=) decides the fee instead
+    const typedArea = typeof req.query.location === "string" && !req.query.addressId ? req.query.location.trim().slice(0, 80) : "";
+    const addr: any = typedArea ? { location: typedArea } : await Address.findOne(wanted).select("location").lean().catch(() => null);
     const rule = await deliveryRuleFor(addr?.location, settings);
     const threshold = rule.freeAbove;
     const base = {
