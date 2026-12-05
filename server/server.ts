@@ -145,7 +145,7 @@ app.use("/api/ads", trackingLimiter, PublicAdsRouter);
 app.use("/api/notifications", NotificationRouter);
 app.use("/api/support", supportLimiter, SupportRouter);
 app.use("/api/me", MeRouter);
-app.use("/api/meta", publicCache(60), MetaRouter);
+app.use("/api/meta", publicCache(30, 30), MetaRouter); // festival and brand changes reach visitors within about a minute
 app.use("/api/admin", AdminRouter);
 app.use("/api/dealer", DealerRouter);
 
