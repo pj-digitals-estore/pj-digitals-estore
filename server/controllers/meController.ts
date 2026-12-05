@@ -107,7 +107,9 @@ export const getMeta = async (_req: Request, res: Response) => {
       theme: (() => {
         let dates = {};
         try { dates = settings?.seasonDates ? JSON.parse(settings.seasonDates) : {}; } catch { /* ignore a bad value */ }
-        return { override: settings?.themeOverride ?? "auto", dates };
+        let greetings = {};
+        try { greetings = settings?.festivalGreetings ? JSON.parse(settings.festivalGreetings) : {}; } catch { /* ignore a bad value */ }
+        return { override: settings?.themeOverride ?? "auto", dates, fx: settings?.festivalFx ?? "auto", intensity: settings?.festivalFxIntensity ?? 0.8, decor: settings?.festivalDecor !== false, greetings };
       })(),
       cancelReasons: {
         customer: CANCEL_REASONS.customer.map(([value, label]) => ({ value, label })),
