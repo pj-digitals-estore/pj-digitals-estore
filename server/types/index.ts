@@ -69,7 +69,7 @@ export const CANCEL_REASONS = {
   ],
 } as const;
 // seasonal storefront themes an admin can force on (the website has the colours for each)
-export const THEME_SEASONS = ["vishu", "onam", "diwali", "christmas", "newyear"] as const;
+export const THEME_SEASONS = ["thrissur_pooram", "onam", "vishu", "diwali", "holi", "christmas", "easter", "ramadan", "navratri", "pongal", "chinese_new_year", "lantern_festival", "mid_autumn", "carnival", "hoi_an", "galway_arts", "spring", "summer", "autumn", "winter", "harvest", "sakura", "pumpkin", "newyear", "new_years_eve", "valentines", "halloween", "thanksgiving", "independence_day", "republic_day", "coffee", "chocolate", "street_food", "music_festival", "desert_music", "desert_art", "indian_film", "film_festival", "football", "summer_games"] as const; // keep in step with festivals.core.js in the storefront (a test checks)
 export const CANCELLED_BY = ["customer", "shop", "admin", "system"] as const;
 export const VEHICLE_TYPES = ["bike", "scooter", "bicycle", "car", "van", "other"] as const;
 

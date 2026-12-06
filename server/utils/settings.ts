@@ -1,6 +1,6 @@
 import Setting from "../models/Setting.js";
 import { THEME_SEASONS } from "../types/index.js";
-import { FX_KINDS, cleanGreetings } from "./festival.js";
+import { FX_KINDS, cleanEnabled, cleanGreetings } from "./festival.js";
 
 const DATE_RE = /^(\d{4}-)?\d{2}-\d{2}$/; // YYYY-MM-DD (one year only) or MM-DD (every year)
 
@@ -41,6 +41,7 @@ export type PlatformSettings = {
   festivalFx: string; // the moving effect: "auto" (the festival's own), "off", or snow / petals / sparks / confetti / stars
   festivalFxIntensity: number; // 0.1 (a little) to 1 (a lot)
   festivalDecor: boolean; // draw the festival decorations (lights, diyas, flowers) and not only change colour
+  festivalsEnabled: string; // JSON {festival: true|false}: the admin's on/off for festivals that switch on by date ("" = each festival's built-in default)
   festivalGreetings: string; // JSON {season: text} that replaces the built-in greeting banner text ("" = built-in)
   allowCod: boolean;
   deliveryOtp: string; // "off", "cod" (cash orders only) or "all": the customer's code the delivery partner must enter
@@ -72,6 +73,7 @@ const defaults = (): PlatformSettings => ({
   festivalFxIntensity: 0.8,
   festivalDecor: true,
   festivalGreetings: "",
+  festivalsEnabled: "",
   allowCod: process.env.ALLOW_COD !== "false",
   deliveryOtp: process.env.DELIVERY_OTP || "cod",
   shopsCanAssignDrivers: process.env.SHOPS_CAN_ASSIGN_DRIVERS !== "false",
@@ -130,6 +132,7 @@ export const saveSettings = async (patch: Record<string, any>, userId?: any) => 
       clean[k] = v;
     } else if (k === "seasonDates") clean[k] = cleanSeasonDates(patch[k]);
     else if (k === "festivalGreetings") clean[k] = cleanGreetings(patch[k]);
+    else if (k === "festivalsEnabled") clean[k] = cleanEnabled(patch[k]);
     else if (k === "festivalFx") {
       const v = String(patch[k] ?? "auto");
       if (v !== "auto" && v !== "off" && !(FX_KINDS as readonly string[]).includes(v)) throw new Error("Unknown festival effect");
