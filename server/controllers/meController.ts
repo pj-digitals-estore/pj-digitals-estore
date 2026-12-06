@@ -110,6 +110,7 @@ export const getMeta = async (_req: Request, res: Response) => {
       codMaxAmount: settings?.codMaxAmount ?? 0,
       gstRegistered: settings?.gstRegistered ?? false,
       gstin: settings?.gstRegistered ? settings.gstin : "",
+      analytics: { enabled: settings?.analyticsEnabled !== false },
       // storefront theme: the admin can force a season on/off or move the festival dates
       theme: (() => {
         let dates = {};

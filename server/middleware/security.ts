@@ -113,5 +113,6 @@ export const reviewLimiter = rateLimit({
 });
 export const geoLimiter = rateLimit({ name: "geo", windowMs: 60_000, max: 40 }); // each miss is one outside map-service call
 export const trackingLimiter = rateLimit({ name: "tracking", windowMs: 60_000, max: 120 }); // ad impressions/clicks
+export const analyticsLimiter = rateLimit({ name: "analytics", windowMs: 60_000, max: 60 }); // a visitor sends one small batch every few seconds at most
 export const shareLimiter = rateLimit({ name: "share", windowMs: 60_000, max: 120 }); // image rendering is CPU work
 export const brandLimiter = rateLimit({ name: "brand", windowMs: 60_000, max: 300 }); // icons are drawn on demand (cached after)

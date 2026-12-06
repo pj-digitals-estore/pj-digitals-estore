@@ -45,6 +45,7 @@ export type PlatformSettings = {
   festivalsEnabled: string; // JSON {festival: true|false}: the admin's on/off for festivals that switch on by date ("" = each festival's built-in default)
   festivalGreetings: string; // JSON {season: text} that replaces the built-in greeting banner text ("" = built-in)
   listSort: string; // how categories and locations are ordered after the pinned ones: "manual", "popular" or "new"
+  analyticsEnabled: boolean; // master switch for visitor analytics (visitors must still say yes)
   allowCod: boolean;
   deliveryOtp: string; // "off", "cod" (cash orders only) or "all": the customer's code the delivery partner must enter
   shopsCanAssignDrivers: boolean; // can shop owners assign delivery partners to their own orders?
@@ -77,6 +78,7 @@ const defaults = (): PlatformSettings => ({
   festivalGreetings: "",
   festivalsEnabled: "",
   listSort: "manual",
+  analyticsEnabled: true,
   allowCod: process.env.ALLOW_COD !== "false",
   deliveryOtp: process.env.DELIVERY_OTP || "cod",
   shopsCanAssignDrivers: process.env.SHOPS_CAN_ASSIGN_DRIVERS !== "false",
@@ -150,7 +152,7 @@ export const saveSettings = async (patch: Record<string, any>, userId?: any) => 
       const g = String(patch[k] ?? "").trim().toUpperCase();
       if (g && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(g)) throw new Error("That GSTIN does not look right (15 characters, e.g. 32ABCDE1234F1Z5)");
       clean[k] = g;
-    } else if (k === "allowCod" || k === "shopsCanAssignDrivers" || k === "gstRegistered" || k === "loyaltyEnabled" || k === "festivalDecor") clean[k] = patch[k] === true || patch[k] === "true";
+    } else if (k === "allowCod" || k === "shopsCanAssignDrivers" || k === "gstRegistered" || k === "loyaltyEnabled" || k === "festivalDecor" || k === "analyticsEnabled") clean[k] = patch[k] === true || patch[k] === "true";
     else clean[k] = String(patch[k] ?? "").slice(0, 300);
   }
   const doc: any = await Setting.findOne({ key: "platform" });
