@@ -57,7 +57,7 @@ export const adminCreateLocation = async (req: Request, res: Response) => {
   }
 };
 
-// PUT /api/admin/locations/:id { name?, isActive? }   (a new name is applied to shops, addresses, drivers, ads and open orders)
+// PUT /api/admin/locations/:id { name?, isActive?, pinned? }   (a new name is applied to shops, addresses, drivers, ads and open orders)
 export const adminUpdateLocation = async (req: Request, res: Response) => {
   try {
     const loc: any = await Location.findById(req.params.id);
@@ -73,6 +73,7 @@ export const adminUpdateLocation = async (req: Request, res: Response) => {
       }
       loc.isActive = on;
     }
+    if (req.body.pinned !== undefined) loc.pinned = req.body.pinned === true || req.body.pinned === "true";
     if (req.body.deliveryEnabled !== undefined) loc.deliveryEnabled = req.body.deliveryEnabled === true || req.body.deliveryEnabled === "true";
     // delivery rules: a number (rupees) or empty = use the platform setting
     for (const f of ["deliveryFee", "freeAbove", "minOrder"] as const) {
@@ -99,7 +100,7 @@ export const adminUpdateLocation = async (req: Request, res: Response) => {
     await loc.save();
     if (renamed) await renameEverywhere(oldName, loc.name);
     invalidateLocations();
-    await logActivity(req, "location.updated", "Location", loc._id, { from: oldName, to: loc.name, isActive: loc.isActive, deliveryEnabled: loc.deliveryEnabled, deliveryFee: loc.deliveryFee, freeAbove: loc.freeAbove, minOrder: loc.minOrder });
+    await logActivity(req, "location.updated", "Location", loc._id, { from: oldName, to: loc.name, isActive: loc.isActive, pinned: loc.pinned, deliveryEnabled: loc.deliveryEnabled, deliveryFee: loc.deliveryFee, freeAbove: loc.freeAbove, minOrder: loc.minOrder });
     res.json({ success: true, data: loc, renamed });
   } catch (error: any) {
     if (error?.code === 11000) return void res.status(409).json({ success: false, message: "That location already exists" });

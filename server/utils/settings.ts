@@ -1,5 +1,6 @@
 import Setting from "../models/Setting.js";
 import { THEME_SEASONS } from "../types/index.js";
+import { normaliseSort } from "./listRank.js";
 import { FX_KINDS, cleanEnabled, cleanGreetings } from "./festival.js";
 
 const DATE_RE = /^(\d{4}-)?\d{2}-\d{2}$/; // YYYY-MM-DD (one year only) or MM-DD (every year)
@@ -43,6 +44,7 @@ export type PlatformSettings = {
   festivalDecor: boolean; // draw the festival decorations (lights, diyas, flowers) and not only change colour
   festivalsEnabled: string; // JSON {festival: true|false}: the admin's on/off for festivals that switch on by date ("" = each festival's built-in default)
   festivalGreetings: string; // JSON {season: text} that replaces the built-in greeting banner text ("" = built-in)
+  listSort: string; // how categories and locations are ordered after the pinned ones: "manual", "popular" or "new"
   allowCod: boolean;
   deliveryOtp: string; // "off", "cod" (cash orders only) or "all": the customer's code the delivery partner must enter
   shopsCanAssignDrivers: boolean; // can shop owners assign delivery partners to their own orders?
@@ -74,6 +76,7 @@ const defaults = (): PlatformSettings => ({
   festivalDecor: true,
   festivalGreetings: "",
   festivalsEnabled: "",
+  listSort: "manual",
   allowCod: process.env.ALLOW_COD !== "false",
   deliveryOtp: process.env.DELIVERY_OTP || "cod",
   shopsCanAssignDrivers: process.env.SHOPS_CAN_ASSIGN_DRIVERS !== "false",
@@ -132,6 +135,7 @@ export const saveSettings = async (patch: Record<string, any>, userId?: any) => 
       clean[k] = v;
     } else if (k === "seasonDates") clean[k] = cleanSeasonDates(patch[k]);
     else if (k === "festivalGreetings") clean[k] = cleanGreetings(patch[k]);
+    else if (k === "listSort") clean[k] = normaliseSort(patch[k]);
     else if (k === "festivalsEnabled") clean[k] = cleanEnabled(patch[k]);
     else if (k === "festivalFx") {
       const v = String(patch[k] ?? "auto");

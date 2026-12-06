@@ -8,6 +8,7 @@ const categorySchema = new Schema(
     nameKey: { type: String, required: true, unique: true }, // lower-case name: no "mobile" next to "Mobile"
     order: { type: Number, default: 0, index: true },
     isActive: { type: Boolean, default: true }, // hidden = not offered for new products or browsing
+    pinned: { type: Boolean, default: false }, // admin priority: shown first on the storefront and in pickers
   },
   { timestamps: true },
 );

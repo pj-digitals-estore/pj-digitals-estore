@@ -21,6 +21,8 @@ import { razorpayWebhook } from "./controllers/paymentController.js";
 import {
   MeRouter,
   MetaRouter,
+  PublicCategoriesRouter,
+  PublicLocationsRouter,
   NotificationRouter,
   PublicAdsRouter,
   SupportRouter,
@@ -145,6 +147,8 @@ app.use("/api/ads", trackingLimiter, PublicAdsRouter);
 app.use("/api/notifications", NotificationRouter);
 app.use("/api/support", supportLimiter, SupportRouter);
 app.use("/api/me", MeRouter);
+app.use("/api/categories", publicCache(30, 30), PublicCategoriesRouter);
+app.use("/api/locations", publicCache(30, 30), PublicLocationsRouter);
 app.use("/api/meta", publicCache(30, 30), MetaRouter); // festival and brand changes reach visitors within about a minute
 app.use("/api/admin", AdminRouter);
 app.use("/api/dealer", DealerRouter);

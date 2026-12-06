@@ -8,6 +8,7 @@ const locationSchema = new Schema(
     nameKey: { type: String, required: true, unique: true }, // lower-case name: no "muttom" next to "Muttom"
     order: { type: Number, default: 0, index: true },
     isActive: { type: Boolean, default: true }, // off = not offered for new shops, drivers, addresses or ads
+    pinned: { type: Boolean, default: false }, // admin priority: shown first on the storefront and in pickers
     // Delivery rules. null = use the platform setting (Admin > Settings).
     deliveryEnabled: { type: Boolean, default: true }, // false = no deliveries here right now (checkout refuses)
     deliveryFee: { type: Number, default: null, min: 0 }, // one fee per checkout

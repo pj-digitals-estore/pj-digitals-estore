@@ -1,6 +1,8 @@
 import Category from "../models/Category.js";
 import Product from "../models/Products.js";
 import { PRODUCT_CATEGORIES } from "../types/index.js";
+import { getSettings } from "./settings.js";
+import { RankedRow, normaliseSort, rankList } from "./listRank.js";
 
 /** The catch-all. It can't be deleted, renamed or hidden, so a product always has somewhere to go. */
 export const FALLBACK_CATEGORY = "Other";
@@ -16,15 +18,40 @@ export const categoryNameProblem = (name: string): string => {
   return "";
 };
 
-let cache: { at: number; names: string[]; all: string[] } | null = null;
+let cache: { at: number; names: string[]; all: string[]; ranked: RankedRow[] } | null = null;
 const TTL_MS = 30_000;
 export const invalidateCategories = () => { cache = null; };
 
+// how many products each category has: the "popular" measure. Counted at most every 10 minutes.
+let pop: { at: number; counts: Map<string, number> } | null = null;
+const popularity = async () => {
+  if (pop && Date.now() - pop.at < 600_000) return pop.counts;
+  const rows: any[] = await Product.aggregate([{ $group: { _id: "$category", n: { $sum: 1 } } }]);
+  pop = { at: Date.now(), counts: new Map(rows.map((r) => [String(r._id), r.n])) };
+  return pop.counts;
+};
+
 const load = async () => {
   if (cache && Date.now() - cache.at < TTL_MS) return cache;
-  const rows: any[] = await Category.find().sort({ order: 1, name: 1 }).lean();
-  cache = { at: Date.now(), names: rows.filter((r) => r.isActive).map((r) => r.name), all: rows.map((r) => r.name) };
+  const [rows, counts, settings]: [any[], Map<string, number>, any] = await Promise.all([
+    Category.find().sort({ order: 1, name: 1 }).lean(),
+    popularity().catch(() => new Map<string, number>()),
+    getSettings().catch(() => null),
+  ]);
+  const active = rows.filter((r) => r.isActive).map((r) => ({ name: r.name, order: r.order, pinned: r.pinned, createdAt: r.createdAt, popular: counts.get(r.name) ?? 0 }));
+  const ranked = rankList(active, normaliseSort(settings?.listSort));
+  cache = { at: Date.now(), names: ranked.map((r) => r.name), all: rows.map((r) => r.name), ranked };
   return cache;
+};
+
+/** Visible categories with their flags (pinned / new / how popular), in the order customers see them. */
+export const rankedCategories = async (): Promise<RankedRow[]> => {
+  try {
+    const c = await load();
+    return c.ranked.length ? c.ranked : [...PRODUCT_CATEGORIES].map((name) => ({ name, pinned: false, isNew: false, popular: 0 }));
+  } catch {
+    return [...PRODUCT_CATEGORIES].map((name) => ({ name, pinned: false, isNew: false, popular: 0 }));
+  }
 };
 
 /** Visible categories in the admin's order (what customers and shop forms offer). */
