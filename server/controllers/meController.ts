@@ -1,11 +1,12 @@
-import { activeDeliveryRules, activeLocationNames } from "../utils/locations.js";
+import { activeDeliveryRules, rankedLocations } from "../utils/locations.js";
+import { META_CAP } from "../utils/listRank.js";
 import { publicDsn } from "../utils/errorReport.js";
 import { Request, Response } from "express";
 import User from "../models/User.js";
 import Shop from "../models/Shop.js";
 import DeliveryPartner from "../models/DeliveryPartner.js";
 import Notification from "../models/Notification.js";
-import { activeCategoryNames } from "../utils/categories.js";
+import { rankedCategories } from "../utils/categories.js";
 import { publicBrand } from "../utils/brand.js";
 import {
   AD_STATUSES,
@@ -78,13 +79,19 @@ export const removePushToken = async (req: Request, res: Response) => {
 // GET /api/meta  (public) - the shared enum values every app must agree on
 export const getMeta = async (_req: Request, res: Response) => {
   const settings = await getSettings().catch(() => null);
+  // Long lists: only the first META_CAP (pinned, then by the admin's chosen order) travel here. The rest is found with /api/categories?q= and /api/locations?q=
+  const [cats, locs] = await Promise.all([rankedCategories(), rankedLocations()]);
   res.json({
     success: true,
     data: {
-      categories: await activeCategoryNames(),
+      categories: cats.slice(0, META_CAP).map((c) => c.name),
+      categoriesTotal: cats.length,
+      newCategories: cats.filter((c) => c.isNew).map((c) => c.name).slice(0, 20),
       brand: publicBrand(),
       monitoring: { dsn: publicDsn() },
-      locations: await activeLocationNames(),
+      locations: locs.slice(0, META_CAP).map((l) => l.name),
+      locationsTotal: locs.length,
+      newLocations: locs.filter((l) => l.isNew).map((l) => l.name).slice(0, 20),
       deliveryRules: await activeDeliveryRules({ shippingCost: Number(settings?.shippingCost ?? 0), freeShippingThreshold: Number(settings?.freeShippingThreshold ?? 0) }),
       roles: ROLES,
       orderStatuses: ORDER_STATUSES,
@@ -103,11 +110,16 @@ export const getMeta = async (_req: Request, res: Response) => {
       codMaxAmount: settings?.codMaxAmount ?? 0,
       gstRegistered: settings?.gstRegistered ?? false,
       gstin: settings?.gstRegistered ? settings.gstin : "",
+      analytics: { enabled: settings?.analyticsEnabled !== false },
       // storefront theme: the admin can force a season on/off or move the festival dates
       theme: (() => {
         let dates = {};
         try { dates = settings?.seasonDates ? JSON.parse(settings.seasonDates) : {}; } catch { /* ignore a bad value */ }
-        return { override: settings?.themeOverride ?? "auto", dates };
+        let greetings = {};
+        try { greetings = settings?.festivalGreetings ? JSON.parse(settings.festivalGreetings) : {}; } catch { /* ignore a bad value */ }
+        let enabled = {};
+        try { enabled = settings?.festivalsEnabled ? JSON.parse(settings.festivalsEnabled) : {}; } catch { /* ignore a bad value */ }
+        return { override: settings?.themeOverride ?? "auto", dates, enabled, fx: settings?.festivalFx ?? "auto", intensity: settings?.festivalFxIntensity ?? 0.8, decor: settings?.festivalDecor !== false, greetings };
       })(),
       cancelReasons: {
         customer: CANCEL_REASONS.customer.map(([value, label]) => ({ value, label })),

@@ -1,3 +1,4 @@
+import { analyticsExport, analyticsSummary } from "../controllers/analyticsController.js";
 import { adminBrand } from "../controllers/brandController.js";
 import { feedHealth } from "../controllers/feedController.js";
 import { adminIndexNowStatus, adminIndexNowSubmitAll } from "../controllers/indexnowController.js";
@@ -179,6 +180,8 @@ AdminRouter.get("/indexnow", adminIndexNowStatus);
 AdminRouter.post("/indexnow/submit-all", adminIndexNowSubmitAll);
 AdminRouter.get("/ledger", adminLedger);
 AdminRouter.post("/ledger/backfill", adminLedgerBackfill);
+AdminRouter.get("/analytics/summary", analyticsSummary);
+AdminRouter.get("/analytics/export.csv", analyticsExport);
 AdminRouter.get("/reports/sales", salesReport);
 AdminRouter.get("/reports/shops", shopsReport);
 AdminRouter.get("/reports/insights", insightsReport);

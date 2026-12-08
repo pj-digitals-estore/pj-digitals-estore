@@ -46,7 +46,7 @@ export const adminCreateCategory = async (req: Request, res: Response) => {
   }
 };
 
-// PUT /api/admin/categories/:id { name?, isActive? }   (a new name is applied to every product, catalogue item and shop)
+// PUT /api/admin/categories/:id { name?, isActive?, pinned? }   (a new name is applied to every product, catalogue item and shop)
 export const adminUpdateCategory = async (req: Request, res: Response) => {
   try {
     const cat: any = await Category.findById(req.params.id);
@@ -59,6 +59,7 @@ export const adminUpdateCategory = async (req: Request, res: Response) => {
       if (!on && isFallback(oldName)) throw new HttpError(400, `"${oldName}" can't be hidden`);
       cat.isActive = on;
     }
+    if (req.body.pinned !== undefined) cat.pinned = req.body.pinned === true || req.body.pinned === "true";
     if (req.body.name !== undefined) {
       const name = cleanCategoryName(req.body.name);
       if (name !== oldName) {
@@ -80,7 +81,7 @@ export const adminUpdateCategory = async (req: Request, res: Response) => {
       await Shop.updateMany({ categories: oldName }, { $set: { "categories.$[c]": cat.name } }, { arrayFilters: [{ c: oldName }] });
     }
     invalidateCategories();
-    await logActivity(req, "category.updated", "Category", cat._id, { from: oldName, to: cat.name, isActive: cat.isActive });
+    await logActivity(req, "category.updated", "Category", cat._id, { from: oldName, to: cat.name, isActive: cat.isActive, pinned: cat.pinned });
     res.json({ success: true, data: cat, ...out });
   } catch (error: any) {
     if (error?.code === 11000) return void res.status(409).json({ success: false, message: "That category already exists" });

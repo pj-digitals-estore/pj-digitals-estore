@@ -21,6 +21,9 @@ import { razorpayWebhook } from "./controllers/paymentController.js";
 import {
   MeRouter,
   MetaRouter,
+  AnalyticsRouter,
+  PublicCategoriesRouter,
+  PublicLocationsRouter,
   NotificationRouter,
   PublicAdsRouter,
   SupportRouter,
@@ -31,7 +34,7 @@ import { ensureCategories } from "./utils/categories.js";
 import { ensureLocations } from "./utils/locations.js";
 import { MEDIA_DIR } from "./utils/imageStore.js";
 import { publicCache } from "./middleware/publicCache.js";
-import { apiLimiter, brandLimiter, geoLimiter, orderLimiter, reviewLimiter, securityHeaders, shareLimiter, supportLimiter, trackingLimiter, writeLimiter } from "./middleware/security.js";
+import { analyticsLimiter, apiLimiter, brandLimiter, geoLimiter, orderLimiter, reviewLimiter, securityHeaders, shareLimiter, supportLimiter, trackingLimiter, writeLimiter } from "./middleware/security.js";
 import { shareImage, shareProduct, shareSite } from "./controllers/shareController.js";
 import { feedGoogle } from "./controllers/feedController.js";
 import { robots, seoListing, seoProduct, seoShops, seoSite, sitemap } from "./controllers/seoController.js";
@@ -142,10 +145,13 @@ app.use("/api/shops", publicCache(20), ShopDirectoryRouter);
 app.use("/api/shop", ShopOwnerRouter);
 app.use("/api/delivery", DeliveryRouter);
 app.use("/api/ads", trackingLimiter, PublicAdsRouter);
+app.use("/api/analytics", analyticsLimiter, AnalyticsRouter);
 app.use("/api/notifications", NotificationRouter);
 app.use("/api/support", supportLimiter, SupportRouter);
 app.use("/api/me", MeRouter);
-app.use("/api/meta", publicCache(60), MetaRouter);
+app.use("/api/categories", publicCache(30, 30), PublicCategoriesRouter);
+app.use("/api/locations", publicCache(30, 30), PublicLocationsRouter);
+app.use("/api/meta", publicCache(30, 30), MetaRouter); // festival and brand changes reach visitors within about a minute
 app.use("/api/admin", AdminRouter);
 app.use("/api/dealer", DealerRouter);
 
