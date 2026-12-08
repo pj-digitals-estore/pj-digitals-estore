@@ -13,6 +13,11 @@ const userSchema = new mongoose.Schema<IUser>(
     isActive: { type: Boolean, default: true },
     // Expo push tokens for phone notification-bar alerts
     pushTokens: [{ type: String }],
+    // device-alert settings for browsers: muted types and optional quiet hours (see utils/pushPolicy.ts)
+    pushPrefs: {
+      muted: [{ type: String }],
+      quiet: { enabled: { type: Boolean, default: false }, from: { type: String, default: "22:00" }, to: { type: String, default: "07:00" }, tz: { type: Number, default: 330 } },
+    },
   },
   { timestamps: true },
 );

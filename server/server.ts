@@ -25,6 +25,7 @@ import {
   PublicCategoriesRouter,
   PublicLocationsRouter,
   NotificationRouter,
+  PushRouter,
   PublicAdsRouter,
   SupportRouter,
 } from "./routes/miscRoutes.js";
@@ -147,6 +148,7 @@ app.use("/api/delivery", DeliveryRouter);
 app.use("/api/ads", trackingLimiter, PublicAdsRouter);
 app.use("/api/analytics", analyticsLimiter, AnalyticsRouter);
 app.use("/api/notifications", NotificationRouter);
+app.use("/api/push", PushRouter);
 app.use("/api/support", supportLimiter, SupportRouter);
 app.use("/api/me", MeRouter);
 app.use("/api/categories", publicCache(30, 30), PublicCategoriesRouter);

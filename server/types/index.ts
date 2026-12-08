@@ -207,6 +207,7 @@ export interface IUser extends Document {
   image?: string;
   role: Role;
   pushTokens: string[];
+  pushPrefs?: { muted?: string[]; quiet?: { enabled?: boolean; from?: string; to?: string; tz?: number } };
   createdAt: Date;
   updatedAt: Date;
 }
