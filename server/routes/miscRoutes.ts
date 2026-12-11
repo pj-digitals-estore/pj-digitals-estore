@@ -19,6 +19,7 @@ import {
   getTicket,
   replyToTicket,
 } from "../controllers/supportController.js";
+import { getPrefs, getPushKey, savePrefs, sendTest, subscribe, unsubscribe } from "../controllers/pushController.js";
 import { searchCategories, searchLocations } from "../controllers/listController.js";
 import { forgetVisitor, ingestEvents } from "../controllers/analyticsController.js";
 import { getPublicAds, trackClick, trackImpressions } from "../controllers/adController.js";
@@ -58,6 +59,16 @@ NotificationRouter.get("/", getNotifications);
 NotificationRouter.put("/read-all", markAllRead);
 NotificationRouter.put("/:id/read", validateObjectId("id"), markRead);
 NotificationRouter.delete("/:id", validateObjectId("id"), deleteNotification);
+
+// /api/push  (device alerts for browsers and installed web apps)
+export const PushRouter = express.Router();
+PushRouter.get("/key", getPushKey);
+PushRouter.use(protect);
+PushRouter.post("/subscribe", subscribe);
+PushRouter.post("/unsubscribe", unsubscribe);
+PushRouter.get("/prefs", getPrefs);
+PushRouter.put("/prefs", savePrefs);
+PushRouter.post("/test", sendTest);
 
 // /api/support  (customers, shop owners and drivers)
 export const SupportRouter = express.Router();

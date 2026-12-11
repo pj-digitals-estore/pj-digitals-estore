@@ -1,0 +1,23 @@
+name: Smoke test (live site)
+# Run by hand from the Actions tab, or let it run every morning. Needs no secrets: it only reads public pages.
+on:
+  workflow_dispatch:
+    inputs:
+      api:
+        description: API address
+        default: https://api.nbyme.com
+      site:
+        description: Website address
+        default: https://nbyme.com
+  schedule:
+    - cron: "30 1 * * *"   # 07:00 India time
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/smoke.mjs "${{ inputs.api || 'https://api.nbyme.com' }}" "${{ inputs.site || 'https://nbyme.com' }}"
