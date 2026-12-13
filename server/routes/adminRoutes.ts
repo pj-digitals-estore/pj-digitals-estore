@@ -89,6 +89,7 @@ import {
   adminLedgerBackfill,
   adminListRefunds,
 } from "../controllers/refundController.js";
+import { adminApproveReturn, adminListReturns, adminRejectReturn } from "../controllers/returnController.js";
 import {
   adminListTickets,
   adminUpdateTicket,
@@ -175,6 +176,9 @@ AdminRouter.get("/refunds", adminListRefunds);
 AdminRouter.post("/refunds", adminCreateRefund);
 AdminRouter.put("/refunds/:id/complete", validateObjectId("id"), adminCompleteRefund);
 AdminRouter.put("/refunds/:id/cancel", validateObjectId("id"), adminCancelRefund);
+AdminRouter.get("/returns", adminListReturns);
+AdminRouter.put("/returns/:id/approve", validateObjectId("id"), adminApproveReturn);
+AdminRouter.put("/returns/:id/reject", validateObjectId("id"), adminRejectReturn);
 AdminRouter.get("/feed/health", feedHealth);
 AdminRouter.get("/indexnow", adminIndexNowStatus);
 AdminRouter.post("/indexnow/submit-all", adminIndexNowSubmitAll);
