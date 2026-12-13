@@ -58,7 +58,8 @@ export function prependChangelog(existing, section) {
 }
 
 function git(...args) { return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim(); }
-function run(cmd, args) { execFileSync(cmd, args, { stdio: "inherit" }); }
+// pnpm is a .cmd file on Windows, which needs a shell to start; git and gh are real programs.
+function run(cmd, args) { execFileSync(cmd, args, { stdio: "inherit", shell: process.platform === "win32" && cmd === "pnpm" }); }
 function fail(msg) { console.error(`\nStopped: ${msg}\nNothing was pushed.`); process.exit(1); }
 
 function main() {
